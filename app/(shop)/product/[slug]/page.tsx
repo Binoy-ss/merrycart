@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { getProduct, isGated, mainImage } from '@/lib/catalog';
 import { getSettings } from '@/lib/settings';
 import { getCurrentUser } from '@/lib/auth';
-import { isAgeVerified } from '@/lib/session';
+import { getSession, isAgeVerified } from '@/lib/session';
 import { legalAge } from '@/lib/age';
 import { effectivePrice, inr } from '@/lib/utils';
 import Gallery from '@/components/Gallery';
@@ -33,7 +33,7 @@ export default async function ProductPage({ params }: { params: { slug: string }
 
   if (isGated(p.category, settings, isAgeVerified())) return <AgeGate legalAge={legalAge()} />;
 
-  const user = await getCurrentUser().catch(() => null);
+  const [user, session] = await Promise.all([getCurrentUser().catch(() => null), getSession()]);
   const price = effectivePrice(p);
   const hasDiscount = price < p.price;
   const soldOut = p.status === 'out_of_stock' || p.stock <= 0;
@@ -87,7 +87,7 @@ export default async function ProductPage({ params }: { params: { slug: string }
             stock={p.stock}
             soldOut={soldOut}
             loggedIn={!!user}
-            defaultAddress={user?.address ?? ''}
+            defaultAddress={session?.verified ? user?.address ?? '' : ''}
           />
         </div>
       </div>

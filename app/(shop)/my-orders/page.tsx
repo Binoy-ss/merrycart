@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth';
+import { getSession } from '@/lib/session';
+import OtpLogin from '@/components/OtpLogin';
 import { db } from '@/lib/supabase/admin';
 import { getSettings } from '@/lib/settings';
 import { PAY_COLOR, PAY_LABEL, STATUS_COLOR, STATUS_LABEL } from '@/lib/orders';
@@ -13,6 +15,15 @@ export const metadata: Metadata = { title: 'My orders', robots: { index: false }
 export default async function MyOrdersPage() {
   const user = await getCurrentUser().catch(() => null);
   if (!user) redirect('/login?next=/my-orders');
+  // quick sign-up does not prove the number belongs to you, so order history needs an OTP
+  if (!(await getSession())?.verified) {
+    return (
+      <div className="container-page py-12">
+        <p className="mx-auto mb-4 max-w-md text-center text-sm text-stone-600">For your privacy, confirm your mobile number with a one-time code to see your orders.</p>
+        <OtpLogin purpose="customer" next="/my-orders" />
+      </div>
+    );
+  }
 
   const [settings, { data }] = await Promise.all([
     getSettings(),

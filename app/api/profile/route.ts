@@ -14,7 +14,7 @@ const schema = z.object({
 export async function POST(req: Request) {
   if (!sameOrigin(req)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   const session = await getSession();
-  if (!session) return NextResponse.json({ error: 'Please log in.' }, { status: 401 });
+  if (!session?.verified) return NextResponse.json({ error: 'Please log in with OTP.' }, { status: 401 });
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: 'Please check the details you entered.' }, { status: 400 });
 

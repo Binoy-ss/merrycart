@@ -31,7 +31,7 @@ export async function POST(req: Request) {
       isAdmin = true;
     }
 
-    await createSession({ uid: user.id, phone: user.phone }, isAdmin ? 7 : 30);
+    await createSession({ uid: user.id, phone: user.phone, verified: true }, isAdmin ? 7 : 30);
     return NextResponse.json({ ok: true, isNew, needsProfile: !user.name });
   } catch (e) {
     if (e instanceof OtpError) return NextResponse.json({ error: e.message }, { status: e.status });

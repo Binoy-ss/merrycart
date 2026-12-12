@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "pack:cpanel": "next build && node scripts/pack-cpanel.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.4",

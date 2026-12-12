@@ -8,3 +8,5 @@ supabase/.temp
 *.tsbuildinfo
 next-env.d.ts
 .vercel
+deploy
+deploy.zip

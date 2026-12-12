@@ -105,3 +105,46 @@ export function buildOrdersQuery(f: OrderFilters, withCount = false) {
 export function itemsSummary(items: any[] | null | undefined) {
   return (items ?? []).map((i) => `${i.product_name}${i.variant ? ` (${i.variant})` : ''} x${i.qty}`).join('; ');
 }
+
+/** Simple abuse guard shared by the order routes: max 15 orders per user per hour. */
+export async function tooManyOrders(userId: string) {
+  const hourAgo = new Date(Date.now() - 3600_000).toISOString();
+  const { count } = await db().from('orders').select('id', { count: 'exact', head: true }).eq('user_id', userId).gte('created_at', hourAgo);
+  return (count ?? 0) >= 15;
+}
+
+export type NewOrderItem = { product_id: string | null; product_name: string; category_slug: string | null; variant: string | null; qty: number; price: number };
+
+/** Creates a pending order with its items, payment row and history entry. Rolls back on failure. */
+export async function placeOrder(o: {
+  userId: string; name: string; phone: string; total: number; deliveryDate: string | null;
+  address: string | null; notes: string | null; items: NewOrderItem[]; historyNote: string;
+}): Promise<{ id: string; order_no: string } | null> {
+  const supabase = db();
+  const { data: order, error } = await supabase
+    .from('orders')
+    .insert({
+      user_id: o.userId, customer_name: o.name, customer_phone: o.phone, status: 'pending',
+      total: o.total, delivery_date: o.deliveryDate, address: o.address, notes: o.notes,
+    })
+    .select('id, order_no')
+    .single();
+  if (error || !order) {
+    console.error('[orders] insert failed', error);
+    return null;
+  }
+  const results = await Promise.all([
+    supabase.from('order_items').insert(o.items.map((i) => ({ ...i, order_id: order.id }))),
+    supabase.from('payments').insert({ order_id: order.id, status: 'unpaid', amount_paid: 0 }),
+    supabase.from('order_status_history').insert({ order_id: order.id, status: 'pending', note: o.historyNote, changed_by: 'customer' }),
+  ]);
+  if (results.some((r) => r.error)) {
+    console.error('[orders] child insert failed', results.map((r) => r.error));
+    await supabase.from('orders').delete().eq('id', order.id);
+    return null;
+  }
+  return order;
+}
+
+export const whatsappUrl = (number: string, lines: string[]) =>
+  `https://wa.me/${number}?text=${encodeURIComponent(lines.filter(Boolean).join('\n'))}`;

@@ -13,8 +13,13 @@ export async function getCurrentUser(): Promise<AppUser | null> {
 
 export type AdminContext = { user: AppUser; role: Role };
 
-/** Admin = logged-in user whose phone is (still) on the admin allowlist. Re-checked on every request. */
+/**
+ * Admin = OTP-verified session whose phone is (still) on the admin allowlist. Re-checked on every request.
+ * Sessions from the no-OTP customer signup are never admin, even for an allow-listed number.
+ */
 export async function getAdmin(): Promise<AdminContext | null> {
+  const s = await getSession();
+  if (!s?.verified) return null;
   const user = await getCurrentUser();
   if (!user) return null;
   const { data } = await db().from('admin_allowlist').select('role').eq('phone', user.phone).maybeSingle();

@@ -4,7 +4,8 @@ import { cookies } from 'next/headers';
 export const SESSION_COOKIE = 'ccw_session';
 export const AGE_COOKIE = 'ccw_age';
 
-export type Session = { uid: string; phone: string };
+/** `verified` is true only when the phone number was proven with an OTP. */
+export type Session = { uid: string; phone: string; verified: boolean };
 
 function secret() {
   const s = process.env.SESSION_SECRET;
@@ -16,19 +17,13 @@ const secure = () => process.env.NODE_ENV === 'production';
 
 /** Creates a signed JWT and stores it in a secure httpOnly cookie. */
 export async function createSession(session: Session, days = 30) {
-  const token = await new SignJWT({ phone: session.phone })
+  const token = await new SignJWT({ phone: session.phone, v: session.verified })
     .setProtectedHeader({ alg: 'HS256' })
     .setSubject(session.uid)
     .setIssuedAt()
     .setExpirationTime(`${days}d`)
     .sign(secret());
-  cookies().set(SESSION_COOKIE, token, {
-    httpOnly: true,
-    secure: secure(),
-    sameSite: 'lax',
-    path: '/',
-    maxAge: days * 86400,
-  });
+  cookies().set(SESSION_COOKIE, token, { httpOnly: true, secure: secure(), sameSite: 'lax', path: '/', maxAge: days * 86400 });
 }
 
 export async function getSession(): Promise<Session | null> {
@@ -37,7 +32,7 @@ export async function getSession(): Promise<Session | null> {
   try {
     const { payload } = await jwtVerify(token, secret(), { algorithms: ['HS256'] });
     if (!payload.sub || typeof payload.phone !== 'string') return null;
-    return { uid: payload.sub, phone: payload.phone };
+    return { uid: payload.sub, phone: payload.phone, verified: payload.v === true };
   } catch {
     return null;
   }
@@ -48,13 +43,7 @@ export function clearSession() {
 }
 
 export function setAgeVerified() {
-  cookies().set(AGE_COOKIE, '1', {
-    httpOnly: true,
-    secure: secure(),
-    sameSite: 'lax',
-    path: '/',
-    maxAge: 7 * 86400,
-  });
+  cookies().set(AGE_COOKIE, '1', { httpOnly: true, secure: secure(), sameSite: 'lax', path: '/', maxAge: 7 * 86400 });
 }
 
 export function isAgeVerified() {

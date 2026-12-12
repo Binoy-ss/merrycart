@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { getSettings } from '@/lib/settings';
 import { getCategories } from '@/lib/catalog';
 import { getCurrentUser } from '@/lib/auth';
+import { CartButton } from '@/components/Storefront';
 
 export default async function Header() {
   const [settings, categories, user] = await Promise.all([getSettings(), getCategories(), getCurrentUser().catch(() => null)]);
@@ -31,6 +32,7 @@ export default async function Header() {
         </form>
 
         <div className="ml-auto flex items-center gap-2 lg:ml-0">
+          <CartButton />
           {user ? (
             <>
               <Link href="/my-orders" className="btn btn-outline btn-sm">My orders</Link>

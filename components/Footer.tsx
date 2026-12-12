@@ -25,10 +25,29 @@ export default async function Footer() {
         </div>
         <div>
           <p className="text-sm font-semibold uppercase tracking-wide text-gold-300">Visit us</p>
-          <address className="mt-3 space-y-1 text-sm not-italic text-wine-200/90">
-            {s.address && <p>{s.address}</p>}
-            {s.working_hours && <p>{s.working_hours}</p>}
-            {s.phone && <p><a className="hover:text-white" href={`tel:${s.phone.replace(/\s/g, '')}`}>{s.phone}</a></p>}
+          <address className="mt-3 space-y-2 text-sm not-italic text-wine-200/90">
+            <p className="font-semibold text-gold-300">Delivery start from 20-26 only.</p>
+            <p>Free home delivery within 15 km Kulathoor.</p>
+            <a
+              href="https://maps.app.goo.gl/dsKxuMad9g5kdCU36"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-block font-semibold text-gold-300 underline underline-offset-4 hover:text-gold-100"
+            >
+              Open location in Google Maps
+            </a>
+            <div className="mt-3 overflow-hidden rounded-lg ring-1 ring-wine-700">
+              <iframe
+                src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d318.36714841905723!2d77.0993035084179!3d8.340092088850216!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3b05a93d4985f051%3A0x4e8fb47494a80021!2sV%20M%20M%20CSI%20Church%20Venkadump!5e1!3m2!1sen!2sin!4v1797061810033!5m2!1sen!2sin"
+                title="Merry Cart location"
+                width="600"
+                height="450"
+                loading="lazy"
+                allowFullScreen
+                referrerPolicy="strict-origin-when-cross-origin"
+                className="aspect-[4/3] h-auto w-full"
+              />
+            </div>
           </address>
         </div>
         <div>
