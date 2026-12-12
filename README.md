@@ -1,7 +1,7 @@
 # Crumb, Wick & Vine: Cakes, Candles & Wines online store
 
 A mobile-first store for a Kerala shop selling **cakes, candles and wines**.
-Customers browse, log in with **phone + OTP**, tap **Buy Now**, and a **WhatsApp chat** opens with the order pre-filled.
+Customers browse, sign up with their phone number, tap **Buy Now**, and a **WhatsApp chat** opens with the order pre-filled.
 The owner runs everything from an **admin dashboard** at `/admin`.
 
 > Replace the placeholder shop name, phone number and address in **Admin → Settings** (or `supabase/seed.sql`).
@@ -23,7 +23,7 @@ Why not Firebase? Orders, payments, filters and CSV exports are table-shaped, wh
 app/
   (shop)/                 customer site: home, shop, product/[slug], login, my-orders, about
   admin/
-    login/                admin phone+OTP login
+    login/                admin username+password login
     (panel)/              dashboard, orders, payments, products, categories, customers, settings
   api/
     auth/{send-otp,verify-otp,logout}
@@ -47,6 +47,10 @@ npm run dev                    # http://localhost:3000
 
 Full instructions (Supabase, SMS provider, deployment): **[docs/SETUP.md](docs/SETUP.md)**.
 Owner instructions: **[docs/OWNER_GUIDE.md](docs/OWNER_GUIDE.md)**.
+
+## Admin login
+
+Set `ADMIN_USERNAME` and `ADMIN_PASSWORD` in `.env.local` and in the deployment environment. The username must match a phone number in `admin_allowlist`. Use a long, unique password for production.
 
 ## Security notes
 

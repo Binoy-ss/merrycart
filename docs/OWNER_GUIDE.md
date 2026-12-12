@@ -1,6 +1,6 @@
 # Owner guide
 
-Open your dashboard at **yourwebsite.com/admin** and sign in with your mobile number (you will get an SMS code). It works well on a phone.
+Open your dashboard at **yourwebsite.com/admin** and sign in with the admin username and password configured for the site. It works well on a phone.
 
 ## Add a product
 
@@ -53,4 +53,4 @@ Payments happen over WhatsApp, by UPI/bank transfer, or on delivery, so you reco
 
 - Hide products you can't supply instead of deleting them. You can bring them back later.
 - Before Christmas, create a "Gift hampers" category and feature your best sellers.
-- Never share your phone's SMS codes with anyone.
+- Never share your admin password with anyone.

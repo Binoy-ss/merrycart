@@ -1,13 +1,14 @@
 -- =====================================================================
 -- Sample data. Run AFTER schema.sql. Safe to re-run.
--- !! Replace +919999999999 below with the OWNER's real mobile number
--- !! BEFORE you try to log in to /admin, otherwise you will be locked out.
+-- The admin username is 9400954703. Keep its E.164 phone in the allowlist.
 -- =====================================================================
 
 -- Admin allowlist (only these numbers can open /admin)
 insert into admin_allowlist (phone, name, role) values
-  ('+919999999999', 'Shop Owner', 'owner')
-on conflict (phone) do nothing;
+  ('+919400954703', 'Shop Owner', 'owner')
+on conflict (phone) do update set name = excluded.name, role = excluded.role;
+
+delete from admin_allowlist where phone = '+919999999999';
 
 -- Categories
 insert into categories (name, slug, sort_order, age_restricted) values

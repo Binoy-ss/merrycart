@@ -6,7 +6,7 @@ Allow about 45 minutes the first time. You need: a computer with Node.js 18.18+ 
 
 1. Sign up at supabase.com → **New project**. Choose the Mumbai (ap-south-1) region for speed in Kerala. Save the database password somewhere safe.
 2. Open **SQL Editor → New query**, paste the whole of `supabase/schema.sql`, click **Run**.
-3. Open `supabase/seed.sql` and **replace `+919999999999` with the owner's real mobile number** (the line under *Admin allowlist*). Also change the `whatsapp_number` and `phone` values. Paste it into a new query and **Run**.
+3. Open `supabase/seed.sql`. The admin allowlist entry is set to `+919400954703`; change it if your admin username uses a different mobile number. Also update the `whatsapp_number` and `phone` settings. Paste the file into a new query and **Run**.
 4. Go to **Project Settings → API** and copy:
    - Project URL → `SUPABASE_URL`
    - `service_role` key → `SUPABASE_SERVICE_ROLE_KEY` (**secret, never share or put in the browser**)
@@ -24,6 +24,8 @@ Fill in:
 |---|---|
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | from step 1 |
 | `SESSION_SECRET` | run `openssl rand -base64 48` |
+| `ADMIN_USERNAME` | admin mobile number, e.g. `9400954703` |
+| `ADMIN_PASSWORD` | long, unique password for admin sign-in |
 
 | `SHOP_WHATSAPP_NUMBER` | e.g. `919876543210` (also editable in Admin → Settings) |
 | `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` locally, your real domain on Vercel |
@@ -36,7 +38,7 @@ npm run dev
 ```
 
 - Shop: http://localhost:3000
-- Admin: http://localhost:3000/admin/login. Use the owner number from the seed file.
+- Admin: http://localhost:3000/admin/login. Use `ADMIN_USERNAME` and `ADMIN_PASSWORD`.
 - Customer signup does not require SMS or OTP verification.
 
 ## 4. Customer signup
@@ -53,7 +55,7 @@ Customer signup is paused from OTP verification. Customers enter a name and mobi
 
 ## 6. Go-live checklist
 
-- [ ] Owner number in the admin allowlist, and you can log in at `/admin/login`
+- [ ] Admin username's phone is in the allowlist, and password sign-in works at `/admin/login`
 - [ ] Shop name, WhatsApp number, address, hours set in **Admin → Settings**
 - [ ] Real products and photos added (delete or hide the sample products)
 - [ ] Test order: log in as a customer → Buy Now → WhatsApp opens with the message → order appears in the dashboard
@@ -75,6 +77,6 @@ Customer signup is paused from OTP verification. Customers enter a name and mobi
 |---|---|
 | "Supabase env vars missing" | `.env.local` not filled in / not loaded. Restart `npm run dev` |
 | OTP never arrives | Check provider keys, DLT template approval, and the number format. Look at the server logs |
-| Can't open `/admin` | Your number isn't in `admin_allowlist`. Run `insert into admin_allowlist (phone, role) values ('+91XXXXXXXXXX','owner');` in the SQL editor |
+| Can't open `/admin` | Check `ADMIN_USERNAME`/`ADMIN_PASSWORD` and ensure the username's phone is in `admin_allowlist` |
 | Buy Now says ordering is unavailable | WhatsApp number is empty. Set it in Admin → Settings |
 | Images won't upload | Confirm the `product-images` bucket exists and is public |
