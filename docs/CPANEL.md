@@ -52,7 +52,7 @@ In **Setup Node.js App → Edit** your app → *Environment variables*, add:
 | `NODE_ENV` | `production` |
 | `NEXT_PUBLIC_SITE_URL` | `https://yourdomain.com` |
 | `SUPABASE_URL` | from Supabase → Project Settings → API |
-| `SUPABASE_SERVICE_ROLE_KEY` | from Supabase (secret, keep private) |
+| `SUPABASE_SECRET_KEY` | from Supabase (server-only secret; older installs may use `SUPABASE_SERVICE_ROLE_KEY`) |
 | `SESSION_SECRET` | random 48+ characters |
 | `ADMIN_USERNAME` | admin phone number, e.g. `9400954703` |
 | `ADMIN_PASSWORD` | long, unique admin password |

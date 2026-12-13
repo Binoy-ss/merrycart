@@ -7,9 +7,10 @@ Allow about 45 minutes the first time. You need: a computer with Node.js 18.18+ 
 1. Sign up at supabase.com → **New project**. Choose the Mumbai (ap-south-1) region for speed in Kerala. Save the database password somewhere safe.
 2. Open **SQL Editor → New query**, paste the whole of `supabase/schema.sql`, click **Run**.
 3. Open `supabase/seed.sql`. The admin allowlist entry is set to `+919400954703`; change it if your admin username uses a different mobile number. Also update the `whatsapp_number` and `phone` settings. Paste the file into a new query and **Run**.
-4. Go to **Project Settings → API** and copy:
+4. Go to **Project Settings → API Keys** and copy:
    - Project URL → `SUPABASE_URL`
-   - `service_role` key → `SUPABASE_SERVICE_ROLE_KEY` (**secret, never share or put in the browser**)
+   - A secret API key → `SUPABASE_SECRET_KEY` (**server-only; never share or put in the browser**)
+   - If using the legacy API keys, `service_role` can instead be set as `SUPABASE_SERVICE_ROLE_KEY`.
 5. Go to **Storage** and confirm two buckets exist: `product-images` (public) and `payment-proofs` (private). The schema creates them.
 
 ## 2. Configure environment variables
@@ -22,7 +23,7 @@ Fill in:
 
 | Variable | Value |
 |---|---|
-| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | from step 1 |
+| `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | from step 1; legacy installs may use `SUPABASE_SERVICE_ROLE_KEY` |
 | `SESSION_SECRET` | run `openssl rand -base64 48` |
 | `ADMIN_USERNAME` | admin mobile number, e.g. `9400954703` |
 | `ADMIN_PASSWORD` | long, unique password for admin sign-in |
@@ -61,7 +62,7 @@ Customer signup is paused from OTP verification. Customers enter a name and mobi
 - [ ] Test order: log in as a customer → Buy Now → WhatsApp opens with the message → order appears in the dashboard
 - [ ] Customer signup is tested with name and phone number
 - [ ] **Wine:** licence conditions confirmed with the Excise Department. If online sale or delivery is not permitted, switch **Sell wines on the website** off in Settings
-- [ ] Privacy: do not share the service-role key or `.env.local`
+- [ ] Privacy: do not share the Supabase secret/service-role key or `.env.local`
 
 ## 7. How it works (short)
 
