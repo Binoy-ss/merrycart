@@ -53,23 +53,16 @@ In **Setup Node.js App → Edit** your app → *Environment variables*, add:
 | `NEXT_PUBLIC_SITE_URL` | `https://yourdomain.com` |
 | `SUPABASE_URL` | from Supabase → Project Settings → API |
 | `SUPABASE_SECRET_KEY` | from Supabase (server-only secret; older installs may use `SUPABASE_SERVICE_ROLE_KEY`) |
-| `SESSION_SECRET` | random 48+ characters |
-| `ADMIN_USERNAME` | admin phone number, e.g. `9400954703` |
-| `ADMIN_PASSWORD` | long, unique admin password |
-| `OTP_PEPPER` | random 32+ characters |
-| `SMS_PROVIDER` | `msg91`, `whatsapp` or `twilio` (for customer OTP features) |
-| provider keys | e.g. `MSG91_AUTH_KEY`, `MSG91_TEMPLATE_ID` (see `.env.example` / `lib/otp.ts`) |
 | `SHOP_WHATSAPP_NUMBER` | e.g. `919876543210` |
 | `LEGAL_DRINKING_AGE` | `23` |
-
-To generate a random secret, run `node -e "console.log(require('crypto').randomBytes(48).toString('base64'))"`.
 
 Click **Save**, then **Start App** (or **Restart**).
 
 ## 5. Check it
 
 - Open `https://yourdomain.com`. The home page should load.
-- Open `https://yourdomain.com/admin`. Sign in with `ADMIN_USERNAME` and `ADMIN_PASSWORD`.
+- Customer login and order history are disabled; `/login` redirects to the shop.
+- Admin pages and APIs are disabled and return 404.
 - If you see an error page, open `merrycart/stderr.log` in File Manager to see the reason.
 
 ## Updating the site later
@@ -87,4 +80,4 @@ Click **Save**, then **Start App** (or **Restart**).
 | Page loads with no styling | The `.next/static` folder is missing. Re-extract the zip with hidden files shown. |
 | `SUPABASE_URL ... must be set` | An environment variable is missing or misspelled. Save and restart the app. |
 | App keeps restarting / out of memory | The shared plan's RAM limit is too low. Ask the host to raise it (1 GB recommended) or use a VPS. |
-| Admin sign-in fails | Check `ADMIN_USERNAME`, `ADMIN_PASSWORD`, and that the username's phone is in `admin_allowlist`. |
+| `/admin` returns 404 | Admin pages and APIs are intentionally disabled. |

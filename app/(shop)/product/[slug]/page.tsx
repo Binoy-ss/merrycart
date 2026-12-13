@@ -3,8 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getProduct, isGated, mainImage } from '@/lib/catalog';
 import { getSettings } from '@/lib/settings';
-import { getCurrentUser } from '@/lib/auth';
-import { getSession, isAgeVerified } from '@/lib/session';
+import { isAgeVerified } from '@/lib/session';
 import { legalAge } from '@/lib/age';
 import { effectivePrice, inr } from '@/lib/utils';
 import Gallery from '@/components/Gallery';
@@ -33,7 +32,6 @@ export default async function ProductPage({ params }: { params: { slug: string }
 
   if (isGated(p.category, settings, isAgeVerified())) return <AgeGate legalAge={legalAge()} />;
 
-  const [user, session] = await Promise.all([getCurrentUser().catch(() => null), getSession()]);
   const price = effectivePrice(p);
   const hasDiscount = price < p.price;
   const soldOut = p.status === 'out_of_stock' || p.stock <= 0;
@@ -81,13 +79,10 @@ export default async function ProductPage({ params }: { params: { slug: string }
 
           <BuyPanel
             productId={p.id}
-            slug={p.slug}
             basePrice={price}
             variants={p.variants.map((v) => ({ id: v.id, label: v.label, price: Number(v.price) }))}
             stock={p.stock}
             soldOut={soldOut}
-            loggedIn={!!user}
-            defaultAddress={session?.verified ? user?.address ?? '' : ''}
           />
         </div>
       </div>

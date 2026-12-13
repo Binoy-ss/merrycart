@@ -6,23 +6,22 @@ import { useRouter } from 'next/navigation';
 type V = { id: string; label: string; price: number };
 type Props = {
   productId: string;
-  slug: string;
   basePrice: number;
   variants: V[];
   stock: number;
   soldOut: boolean;
-  loggedIn: boolean;
-  defaultAddress: string;
 };
 
 const inr = (n: number) => '₹' + n.toLocaleString('en-IN', { maximumFractionDigits: 2 });
 
-export default function BuyPanel({ productId, slug, basePrice, variants, stock, soldOut, loggedIn, defaultAddress }: Props) {
+export default function BuyPanel({ productId, basePrice, variants, stock, soldOut }: Props) {
   const router = useRouter();
   const [variantId, setVariantId] = useState(variants[0]?.id ?? '');
   const [qty, setQty] = useState(1);
   const [date, setDate] = useState('');
-  const [address, setAddress] = useState(defaultAddress);
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [address, setAddress] = useState('');
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -33,8 +32,8 @@ export default function BuyPanel({ productId, slug, basePrice, variants, stock, 
 
   async function buyNow() {
     setError('');
-    if (!loggedIn) {
-      router.push(`/login?next=${encodeURIComponent('/product/' + slug)}`);
+    if (!name.trim() || !phone.trim()) {
+      setError('Enter your name and mobile number.');
       return;
     }
     setBusy(true);
@@ -42,14 +41,11 @@ export default function BuyPanel({ productId, slug, basePrice, variants, stock, 
       const res = await fetch('/api/orders', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ productId, variantId: variantId || null, qty, deliveryDate: date, address, notes }),
+        body: JSON.stringify({ productId, variantId: variantId || null, qty, name, phone, deliveryDate: date, address, notes }),
       });
       const data = await res.json().catch(() => ({}));
-      if (res.status === 401) {
-        router.push(`/login?next=${encodeURIComponent('/product/' + slug)}`);
-        return;
-      }
       if (res.status === 403 && data.code === 'AGE_REQUIRED') {
+        setBusy(false);
         router.refresh();
         return;
       }
@@ -94,6 +90,14 @@ export default function BuyPanel({ productId, slug, basePrice, variants, stock, 
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
+          <label className="label" htmlFor="buyer-name">Name *</label>
+          <input id="buyer-name" autoComplete="name" maxLength={80} className="input" value={name} onChange={(e) => setName(e.target.value)} />
+        </div>
+        <div>
+          <label className="label" htmlFor="buyer-phone">Mobile number *</label>
+          <input id="buyer-phone" type="tel" inputMode="tel" autoComplete="tel" maxLength={20} className="input" placeholder="+91 98765 43210" value={phone} onChange={(e) => setPhone(e.target.value)} />
+        </div>
+        <div>
           <label className="label" htmlFor="date">Delivery date (optional)</label>
           <input id="date" type="date" min={today} className="input" value={date} onChange={(e) => setDate(e.target.value)} />
         </div>
@@ -110,7 +114,7 @@ export default function BuyPanel({ productId, slug, basePrice, variants, stock, 
       {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
       <button onClick={buyNow} disabled={busy || soldOut} className="btn btn-primary w-full !py-3.5 text-base">
-        {soldOut ? 'Out of stock' : busy ? 'Opening WhatsApp…' : loggedIn ? 'Buy Now on WhatsApp' : 'Login to Buy Now'}
+        {soldOut ? 'Out of stock' : busy ? 'Opening WhatsApp…' : 'Buy Now on WhatsApp'}
       </button>
       <p className="text-center text-xs text-stone-500">
         We save your order and open a WhatsApp chat with the shop to confirm delivery and payment.

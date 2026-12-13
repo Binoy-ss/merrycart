@@ -26,16 +26,6 @@ function writeCart(lines: Line[]) {
   window.dispatchEvent(new Event(CART_EVENT));
 }
 
-/** Sends visitors who are not signed in to /login. Resolves to true when logged in. */
-async function ensureLoggedIn() {
-  const ok = await fetch('/api/auth/status', { cache: 'no-store' })
-    .then((r) => r.json())
-    .then((d) => !!d.loggedIn)
-    .catch(() => false);
-  if (!ok) window.location.href = '/login';
-  return ok;
-}
-
 function Modal({ title, onClose, drawer = false, children }: { title: string; onClose: () => void; drawer?: boolean; children: ReactNode }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -113,9 +103,9 @@ function Checkout({ lines, onPlaced }: { lines: Line[]; onPlaced?: () => void })
         body: JSON.stringify({ ...form, items: lines }),
       });
       const data = await res.json().catch(() => ({}));
-      if (data.code === 'LOGIN_REQUIRED' || data.code === 'AGE_REQUIRED') {
+      if (data.code === 'AGE_REQUIRED') {
         tab?.close();
-        window.location.href = data.code === 'AGE_REQUIRED' ? '/shop?category=wines' : '/login';
+        window.location.href = '/shop?category=wines';
         return;
       }
       if (!res.ok) throw new Error(data.error || 'Could not save your order.');
@@ -177,8 +167,7 @@ export function MenuCard({ item, className, imgClassName, bodyClassName = 'p-3 s
   const [qty, setQty] = useState(1);
   const close = () => setView(null);
 
-  async function addToCart() {
-    if (!(await ensureLoggedIn())) return;
+  function addToCart() {
     const cart = readCart();
     const line = cart.find((l) => l.id === item.id);
     if (line) line.qty = Math.min(20, line.qty + 1);
@@ -187,8 +176,8 @@ export function MenuCard({ item, className, imgClassName, bodyClassName = 'p-3 s
     close();
   }
 
-  async function buyNow() {
-    if (await ensureLoggedIn()) setView('buy');
+  function buyNow() {
+    setView('buy');
   }
 
   return (
@@ -263,8 +252,8 @@ export function CartButton() {
     };
   }, []);
 
-  async function startCheckout() {
-    if (await ensureLoggedIn()) setCheckout(true);
+  function startCheckout() {
+    setCheckout(true);
   }
 
   return (

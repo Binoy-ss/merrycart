@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { db } from '@/lib/supabase/admin';
-import { getSession, isAgeVerified } from '@/lib/session';
+import { isAgeVerified } from '@/lib/session';
 import { getSettings } from '@/lib/settings';
 import { sameOrigin } from '@/lib/request';
 import { MENU } from '@/lib/menu';
@@ -26,8 +25,6 @@ const err = (error: string, status: number, code?: string) => NextResponse.json(
 /** Orders for the home-page menu. Prices always come from lib/menu, never from the browser. */
 export async function POST(req: Request) {
   if (!sameOrigin(req)) return err('Forbidden', 403);
-  const session = await getSession();
-  if (!session) return err('Please log in to place an order.', 401, 'LOGIN_REQUIRED');
 
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return err('Please check your order details.', 400);
@@ -47,9 +44,7 @@ export async function POST(req: Request) {
     if (settings.age_gate_enabled && !isAgeVerified()) return err('Please confirm your age to order wine.', 403, 'AGE_REQUIRED');
   }
 
-  const { data: user } = await db().from('users').select('id').eq('id', session.uid).maybeSingle();
-  if (!user) return err('Please log in again.', 401, 'LOGIN_REQUIRED');
-  if (await tooManyOrders(user.id)) return err('Too many orders in a short time. Please try again later.', 429);
+  if (await tooManyOrders(phone)) return err('Too many orders in a short time. Please try again later.', 429);
 
   const sum = (f: (l: (typeof items)[number]) => number) => Math.round(items.reduce((s, l) => s + f(l) * l.qty, 0) * 100) / 100;
   const total = sum((l) => l.item.offerPrice);
@@ -57,7 +52,7 @@ export async function POST(req: Request) {
   const notes = [input.notes, input.locationUrl && `Google location: ${input.locationUrl}`].filter(Boolean).join('\n') || null;
 
   const order = await placeOrder({
-    userId: user.id, name: input.name, phone, total, deliveryDate: input.deliveryDate || null, address: input.address, notes,
+    userId: null, name: input.name, phone, total, deliveryDate: input.deliveryDate || null, address: input.address, notes,
     items: items.map(({ item, qty }) => ({ product_id: null, product_name: item.name, category_slug: item.kind, variant: null, qty, price: item.offerPrice })),
     historyNote: 'Quick order placed from website',
   });

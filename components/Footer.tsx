@@ -20,7 +20,6 @@ export default async function Footer() {
             {categories.map((c) => (
               <li key={c.id}><Link href={`/shop?category=${c.slug}`} className="hover:text-white">{c.name}</Link></li>
             ))}
-            <li><Link href="/my-orders" className="hover:text-white">My orders</Link></li>
           </ul>
         </div>
         <div>

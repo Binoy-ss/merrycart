@@ -1,11 +1,9 @@
 import Link from 'next/link';
-import { getSettings } from '@/lib/settings';
 import { getCategories } from '@/lib/catalog';
-import { getCurrentUser } from '@/lib/auth';
 import { CartButton } from '@/components/Storefront';
 
 export default async function Header() {
-  const [settings, categories, user] = await Promise.all([getSettings(), getCategories(), getCurrentUser().catch(() => null)]);
+  const categories = await getCategories();
 
   return (
     <header className="sticky top-0 z-40 border-b border-gold-200/60 bg-cream-50/95 backdrop-blur">
@@ -33,16 +31,6 @@ export default async function Header() {
 
         <div className="ml-auto flex items-center gap-2 lg:ml-0">
           <CartButton />
-          {user ? (
-            <>
-              <Link href="/my-orders" className="btn btn-outline btn-sm">My orders</Link>
-              <form action="/api/auth/logout" method="post">
-                <button className="btn btn-sm text-stone-600 hover:text-wine-800" type="submit">Logout</button>
-              </form>
-            </>
-          ) : (
-            <Link href="/login" className="btn btn-primary btn-sm">Login</Link>
-          )}
         </div>
       </div>
 
