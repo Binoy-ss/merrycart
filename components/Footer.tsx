@@ -51,7 +51,7 @@ export default async function Footer() {
         </div>
         <div>
           <p className="text-sm font-semibold uppercase tracking-wide text-gold-300">Order on WhatsApp</p>
-          <p className="mt-3 text-sm text-wine-200/90">Pick a product, tap Buy Now and your order opens in WhatsApp.</p>
+          <p className="mt-3 text-sm text-wine-200/90">Pick a product and tap Buy Now to open UPI for payment and WhatsApp for confirmation.</p>
           {waLink && (
             <a href={waLink} target="_blank" rel="noopener noreferrer" className="btn btn-gold btn-sm mt-3">Chat with us</a>
           )}
