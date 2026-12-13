@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { buildUpiPaymentUrl } from '@/lib/upi';
 
 type V = { id: string; label: string; price: number };
 type Props = {
@@ -37,6 +38,7 @@ export default function BuyPanel({ productId, basePrice, variants, stock, soldOu
       return;
     }
     setBusy(true);
+    const whatsappTab = window.open('', '_blank');
     try {
       const res = await fetch('/api/orders', {
         method: 'POST',
@@ -45,13 +47,16 @@ export default function BuyPanel({ productId, basePrice, variants, stock, soldOu
       });
       const data = await res.json().catch(() => ({}));
       if (res.status === 403 && data.code === 'AGE_REQUIRED') {
+        whatsappTab?.close();
         setBusy(false);
         router.refresh();
         return;
       }
       if (!res.ok) throw new Error(data.error || 'Could not place your order.');
-      window.location.href = data.whatsappUrl; // opens WhatsApp with the prefilled message
+      if (whatsappTab) whatsappTab.location.href = data.whatsappUrl;
+      window.location.href = buildUpiPaymentUrl({ amount: data.total, orderNo: data.orderNo });
     } catch (e) {
+      whatsappTab?.close();
       setError(e instanceof Error ? e.message : 'Something went wrong. Please try again.');
       setBusy(false);
     }
@@ -114,10 +119,10 @@ export default function BuyPanel({ productId, basePrice, variants, stock, soldOu
       {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
       <button onClick={buyNow} disabled={busy || soldOut} className="btn btn-primary w-full !py-3.5 text-base">
-        {soldOut ? 'Out of stock' : busy ? 'Opening WhatsApp…' : 'Buy Now on WhatsApp'}
+        {soldOut ? 'Out of stock' : busy ? 'Opening UPI…' : 'Buy Now & Pay by UPI'}
       </button>
       <p className="text-center text-xs text-stone-500">
-        We save your order and open a WhatsApp chat with the shop to confirm delivery and payment.
+        We save your order, open your UPI app with the amount filled in, and prepare a WhatsApp confirmation.
       </p>
     </div>
   );

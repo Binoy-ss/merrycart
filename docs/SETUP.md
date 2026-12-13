@@ -55,14 +55,14 @@ Customers can order without creating an account or receiving an OTP. Checkout co
 
 - [ ] Shop WhatsApp number and site URL are correct
 - [ ] Real products and photos added (delete or hide the sample products)
-- [ ] Test a guest order: enter name and phone → WhatsApp opens with the message → order appears in Supabase `orders`
+- [ ] Test a guest order: enter details → the UPI app opens with the order amount, WhatsApp confirmation opens separately, and the order appears in Supabase `orders`
 - [ ] **Wine:** licence conditions confirmed with the Excise Department. If online sale or delivery is not permitted, set `wine_enabled` to `false` in the Supabase `settings` table
 - [ ] Privacy: do not share the Supabase secret/service-role key or `.env.local`
 
 ## 7. How it works (short)
 
 - **Authentication:** customer login, order history, and admin access are disabled. The public shop supports guest orders.
-- **Buy Now:** `/api/orders` checks age gate, stock and price on the server, creates a **Pending** guest order, then returns a `wa.me` link with the pre-filled message.
+- **Buy Now:** `/api/orders` checks age gate, stock and price on the server, creates a **Pending** guest order, then the browser opens UPI with the server-calculated amount and WhatsApp with the order details. The UPI payee ID is configured in `lib/upi.ts`.
 - **Instant updates:** storefront pages are rendered on request, so product or settings changes in Supabase show on the website immediately without redeploying.
 - **Stock:** deducted when an order moves past Pending, returned if it is later cancelled.
 

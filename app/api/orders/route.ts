@@ -75,6 +75,7 @@ export async function POST(req: Request) {
   return NextResponse.json({
     ok: true,
     orderNo: order.order_no,
+    total,
     whatsappUrl: whatsappUrl(settings.whatsapp_number, [
       'Hi, I would like to order:',
       `Order ID: ${order.order_no}`,

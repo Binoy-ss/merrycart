@@ -4,7 +4,7 @@
 
 Customer login, order history, and the admin dashboard are disabled. Requests to `/admin` and its APIs return 404; `/login` and `/my-orders` redirect to the shop. Existing Supabase records are preserved.
 
-Customers can still place guest orders from the storefront. Checkout collects their name, phone number, address, and delivery details. The order is saved in Supabase and a WhatsApp message is prepared for confirmation.
+Customers can still place guest orders from the storefront. Checkout collects their name, phone number, address, and delivery details. The order is saved in Supabase, the UPI app opens with the order amount, and a WhatsApp confirmation is prepared in a separate tab. Verify payment in your bank/UPI account before treating an order as paid; opening the UPI app does not confirm payment.
 
 ## Viewing orders
 
