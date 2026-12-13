@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 const STEPS = [
   { icon: '🛍️', title: 'Pick your treat', text: 'Browse cakes, candles and wines.' },
-  { icon: '📱', title: 'Enter your details', text: 'Quick sign-up with your name and mobile number.' },
+  { icon: '📱', title: 'Enter your details', text: 'Checkout as a guest with your name and mobile number.' },
   { icon: '💬', title: 'Tap Buy Now', text: 'Your order opens in WhatsApp, ready to send.' },
   { icon: '🚚', title: 'We confirm & deliver', text: 'Pay by UPI, bank transfer or on delivery.' },
 ];
