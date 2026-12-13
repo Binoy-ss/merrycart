@@ -13,6 +13,10 @@ function secret() {
   return new TextEncoder().encode(s);
 }
 
+export function assertSessionSecretConfigured() {
+  secret();
+}
+
 const secure = () => process.env.NODE_ENV === 'production';
 
 /** Creates a signed JWT and stores it in a secure httpOnly cookie. */

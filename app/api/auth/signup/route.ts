@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { db } from '@/lib/supabase/admin';
-import { createSession } from '@/lib/session';
+import { assertSessionSecretConfigured, createSession } from '@/lib/session';
 import { normalizePhone } from '@/lib/utils';
 import { sameOrigin } from '@/lib/request';
 
@@ -24,6 +24,8 @@ export async function POST(req: Request) {
 
   const phone = normalizePhone(parsed.data.phone);
   if (!phone) return NextResponse.json({ error: 'Enter a valid 10-digit Indian mobile number.' }, { status: 400 });
+
+  assertSessionSecretConfigured();
 
   const supabase = db();
   const existing = await supabase.from('users').select('id, name').eq('phone', phone).maybeSingle();
