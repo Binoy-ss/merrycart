@@ -13,7 +13,6 @@ const str = (fd: FormData, k: string) => String(fd.get(k) ?? '').trim();
 
 function refresh(id: string) {
   revalidatePath('/admin', 'layout');
-  revalidatePath('/my-orders');
   return `/admin/orders/${id}`;
 }
 

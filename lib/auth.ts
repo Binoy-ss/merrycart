@@ -15,7 +15,7 @@ export type AdminContext = { user: AppUser; role: Role };
 
 export async function getAdmin(): Promise<AdminContext | null> {
   const s = await getSession();
-  if (!s || (!s.verified && !s.adminPassword)) return null;
+  if (!s?.adminPassword) return null;
   const user = await getCurrentUser();
   if (!user) return null;
   const { data } = await db().from('admin_allowlist').select('role').eq('phone', user.phone).maybeSingle();

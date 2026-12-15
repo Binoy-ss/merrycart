@@ -4,7 +4,7 @@ import { cookies } from 'next/headers';
 export const SESSION_COOKIE = 'ccw_session';
 export const AGE_COOKIE = 'ccw_age';
 
-export type Session = { uid: string; phone: string; verified: boolean; adminPassword?: boolean };
+export type Session = { uid: string; phone: string; adminPassword: boolean };
 
 function secret() {
   const s = process.env.SESSION_SECRET;
@@ -12,14 +12,10 @@ function secret() {
   return new TextEncoder().encode(s);
 }
 
-export function assertSessionSecretConfigured() {
-  secret();
-}
-
 const secure = () => process.env.NODE_ENV === 'production';
 
 export async function createSession(session: Session, days = 30) {
-  const token = await new SignJWT({ phone: session.phone, v: session.verified, ap: session.adminPassword === true })
+  const token = await new SignJWT({ phone: session.phone, ap: session.adminPassword })
     .setProtectedHeader({ alg: 'HS256' })
     .setSubject(session.uid)
     .setIssuedAt()
@@ -37,7 +33,6 @@ export async function getSession(): Promise<Session | null> {
     return {
       uid: payload.sub,
       phone: payload.phone,
-      verified: payload.v === true,
       adminPassword: payload.ap === true,
     };
   } catch {

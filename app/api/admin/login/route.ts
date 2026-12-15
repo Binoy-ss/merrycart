@@ -69,6 +69,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Could not sign in. Please try again.' }, { status: 500 });
   }
 
-  await createSession({ uid: user.id, phone: user.phone, verified: false, adminPassword: true }, 7);
+  await createSession({ uid: user.id, phone: user.phone, adminPassword: true }, 7);
   return NextResponse.json({ ok: true });
 }
