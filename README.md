@@ -3,8 +3,9 @@
 Next.js storefront for cakes, candles and wines. Customers place guest orders
 without an account or OTP; orders are stored in Supabase and shared on WhatsApp.
 
-The admin dashboard is currently disabled. The shop catalogue uses Supabase,
-but the home-page grids and their checkout prices are defined in `lib/menu.ts`.
+The password-protected dashboard is at `/admin/login` when Supabase and admin
+credentials are configured. The shop catalogue uses Supabase, but the
+home-page grids and their checkout prices are defined in `lib/menu.ts`.
 The WhatsApp destination is fixed in `lib/settings.ts`.
 
 ## Development

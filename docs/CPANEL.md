@@ -5,7 +5,7 @@ The site is a Next.js app, so it needs a **Node.js app** in cPanel. A plain uplo
 ## 0. What your hosting plan needs
 
 - cPanel → **Software → Setup Node.js App**. If you can't find it, ask your host to enable "Node.js Selector" (CloudLinux / Passenger).
-- **Node.js 18.17 or newer** (choose 20.x if offered).
+- **Node.js 22.x**.
 - **SSL** for your domain: cPanel → **SSL/TLS Status → Run AutoSSL**. The site forces HTTPS through its HSTS header.
 
 ## 1. Build the package on your PC
@@ -25,7 +25,7 @@ The site is a Next.js app, so it needs a **Node.js app** in cPanel. A plain uplo
 
 | Field | Value |
 |---|---|
-| Node.js version | 20.x (18.17+ minimum) |
+| Node.js version | 22.x |
 | Application mode | Production |
 | Application root | `merrycart` (a folder in your home directory, **not** inside `public_html`) |
 | Application URL | your domain (or subdomain) |
@@ -53,7 +53,8 @@ In **Setup Node.js App → Edit** your app → *Environment variables*, add:
 | `NEXT_PUBLIC_SITE_URL` | `https://yourdomain.com` |
 | `SUPABASE_URL` | from Supabase → Project Settings → API |
 | `SUPABASE_SECRET_KEY` | from Supabase (server-only secret; older installs may use `SUPABASE_SERVICE_ROLE_KEY`) |
-| `SHOP_WHATSAPP_NUMBER` | e.g. `919876543210` |
+| `SESSION_SECRET` | unique random secret, at least 32 characters |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | configured admin username and password; keep private |
 | `LEGAL_DRINKING_AGE` | `23` |
 
 Click **Save**, then **Start App** (or **Restart**).
@@ -62,7 +63,7 @@ Click **Save**, then **Start App** (or **Restart**).
 
 - Open `https://yourdomain.com`. The home page should load.
 - Customer login and order history are disabled; `/login` redirects to the shop.
-- Admin pages and APIs are disabled and return 404.
+- Sign in at `/admin/login` after configuring Supabase and the admin credentials.
 - If you see an error page, open `merrycart/stderr.log` in File Manager to see the reason.
 
 ## Updating the site later
@@ -80,4 +81,4 @@ Click **Save**, then **Start App** (or **Restart**).
 | Page loads with no styling | The `.next/static` folder is missing. Re-extract the zip with hidden files shown. |
 | `SUPABASE_URL ... must be set` | An environment variable is missing or misspelled. Save and restart the app. |
 | App keeps restarting / out of memory | The shared plan's RAM limit is too low. Ask the host to raise it (1 GB recommended) or use a VPS. |
-| `/admin` returns 404 | Admin pages and APIs are intentionally disabled. |
+| Admin sign-in is unavailable | Check Supabase credentials, `SESSION_SECRET` and admin credentials. |

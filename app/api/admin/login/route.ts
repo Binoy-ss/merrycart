@@ -2,9 +2,10 @@ import { createHash, timingSafeEqual } from 'crypto';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { db } from '@/lib/supabase/admin';
-import { createSession } from '@/lib/session';
+import { assertSessionSecretConfigured, createSession } from '@/lib/session';
 import { normalizePhone } from '@/lib/utils';
 import { sameOrigin } from '@/lib/request';
+import { allowAdminLogin } from '@/lib/admin-login-limit';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,6 +30,22 @@ export async function POST(req: Request) {
   const expectedPassword = process.env.ADMIN_PASSWORD;
   if (!expectedUsername || !expectedPassword) {
     return NextResponse.json({ error: 'Admin sign-in is not configured.' }, { status: 503 });
+  }
+
+  try {
+    assertSessionSecretConfigured();
+  } catch (error) {
+    console.error('[admin-login] Session configuration error:', error);
+    return NextResponse.json({ error: 'Admin sign-in is not configured.' }, { status: 503 });
+  }
+
+  try {
+    if (!(await allowAdminLogin())) {
+      return NextResponse.json({ error: 'Too many sign-in attempts. Please try again later.' }, { status: 429 });
+    }
+  } catch (error) {
+    console.error('[admin-login] Could not check sign-in limit:', error);
+    return NextResponse.json({ error: 'Admin sign-in is temporarily unavailable.' }, { status: 503 });
   }
 
   const usernameMatches = matchesSecret(parsed.data.username, expectedUsername);

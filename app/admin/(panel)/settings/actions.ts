@@ -22,10 +22,6 @@ function urlList(raw: string, max: number): string[] {
 export async function saveSettings(fd: FormData) {
   await requireAdmin('settings');
 
-  let wa = str(fd, 'whatsapp_number').replace(/\D/g, '');
-  if (wa.length === 10) wa = '91' + wa;
-  if (wa && !/^\d{11,15}$/.test(wa)) fail(P, 'WhatsApp number must include the country code, e.g. 919876543210.');
-
   const map = str(fd, 'map_embed_url');
   if (map && !map.startsWith('https://www.google.com/maps/embed')) {
     fail(P, 'Map link must be a Google Maps "Embed a map" link (starts with https://www.google.com/maps/embed).');
@@ -36,7 +32,6 @@ export async function saveSettings(fd: FormData) {
     shop_name: str(fd, 'shop_name').slice(0, 80) || 'My Shop',
     tagline: str(fd, 'tagline').slice(0, 160),
     logo_url: urlList(str(fd, 'logo'), 1)[0] ?? '',
-    whatsapp_number: wa,
     phone: str(fd, 'phone').slice(0, 30),
     address: str(fd, 'address').slice(0, 300),
     working_hours: str(fd, 'working_hours').slice(0, 200),

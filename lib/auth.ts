@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { db } from '@/lib/supabase/admin';
 import { getSession } from '@/lib/session';
-import type { Permission, Role } from '@/lib/permissions';
+import { can, type Permission, type Role } from '@/lib/permissions';
 import type { AppUser } from '@/lib/types';
 
 export async function getCurrentUser(): Promise<AppUser | null> {
@@ -23,6 +23,9 @@ export async function getAdmin(): Promise<AdminContext | null> {
   return { user, role: data.role as Role };
 }
 
-export async function requireAdmin(_perm: Permission = 'dashboard'): Promise<AdminContext> {
-  redirect('/');
+export async function requireAdmin(perm: Permission = 'dashboard'): Promise<AdminContext> {
+  const admin = await getAdmin();
+  if (!admin) redirect('/admin/login');
+  if (!can(admin.role, perm)) redirect('/admin?denied=1');
+  return admin;
 }

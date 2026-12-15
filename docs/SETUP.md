@@ -1,12 +1,12 @@
 # Setup & deployment guide
 
-Allow about 45 minutes the first time. You need: a computer with Node.js 18.18+ (or 20), a free Supabase account, a Vercel account, and the owner's mobile number.
+Allow about 45 minutes the first time. You need: a computer with Node.js 22, a free Supabase account, a Vercel account, and the owner's mobile number.
 
 ## 1. Create the database (Supabase)
 
 1. Sign up at supabase.com → **New project**. Choose the Mumbai (ap-south-1) region for speed in Kerala. Save the database password somewhere safe.
 2. Open **SQL Editor → New query**, paste the whole of `supabase/schema.sql`, click **Run**.
-3. Open `supabase/seed.sql`, update the `phone` setting, then paste it into a new query and **Run**. The admin allowlist seed is unused while admin access is disabled.
+3. Open `supabase/seed.sql`, update the `phone` setting, then paste it into a new query and **Run**. The configured admin username must also be present in `admin_allowlist` as an owner.
 4. Go to **Project Settings → API Keys** and copy:
    - Project URL → `SUPABASE_URL`
    - A secret API key → `SUPABASE_SECRET_KEY` (**server-only; never share or put in the browser**)
@@ -24,6 +24,8 @@ Fill in:
 | Variable | Value |
 |---|---|
 | `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | from step 1; legacy installs may use `SUPABASE_SERVICE_ROLE_KEY` |
+| `SESSION_SECRET` | a unique random secret of at least 32 characters |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | admin mobile number and a long, unique password; server-only |
 | `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` locally, your real domain on Vercel |
 | `LEGAL_DRINKING_AGE` | `23` |
 
@@ -36,7 +38,7 @@ npm run dev
 
 - Shop: http://localhost:3000
 - Customer login and order history are disabled. `/login` redirects to the shop.
-- Admin pages and APIs are disabled and return 404.
+- Admin sign-in: http://localhost:3000/admin/login. It requires working Supabase credentials, the configured username and password, and an allowlisted owner.
 - The shop WhatsApp number is fixed to +91 97460 42397 in `lib/settings.ts`; older database and environment values do not override it.
 
 ## 4. Guest orders
@@ -61,7 +63,7 @@ Customers can order without creating an account or receiving an OTP. Checkout co
 
 ## 7. How it works (short)
 
-- **Authentication:** customer login, order history, and admin access are disabled. The public shop supports guest orders.
+- **Authentication:** the public shop supports guest orders. Admin access uses a password, a signed session and the database allowlist; sign-in attempts are limited across server instances.
 - **Buy Now:** `/api/orders` checks age gate, stock and price on the server, creates a **Pending** guest order, then the browser opens UPI with the server-calculated amount and WhatsApp with the order details. The UPI payee ID is configured in `lib/upi.ts`.
 - **Product updates:** the shop catalogue uses Supabase, but the home-page grids and their checkout prices are currently defined in `lib/menu.ts` and require a code change and redeployment.
 - **Stock:** deducted when an order moves past Pending, returned if it is later cancelled.
@@ -71,6 +73,7 @@ Customers can order without creating an account or receiving an OTP. Checkout co
 | Problem | Fix |
 |---|---|
 | "Supabase env vars missing" | `.env.local` not filled in / not loaded. Restart `npm run dev` |
-| `/admin` returns 404 | Admin pages and APIs are intentionally disabled |
+| Admin sign-in unavailable | Check Supabase credentials, `SESSION_SECRET` and admin credentials, then restart |
+| Admin sign-in not authorized | Add the configured username, in E.164 format, to `admin_allowlist` as an owner |
 | Buy Now fails | Check the Supabase configuration and server logs |
 | Images won't upload | Confirm the `product-images` bucket exists and is public |

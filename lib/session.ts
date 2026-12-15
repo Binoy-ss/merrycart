@@ -12,6 +12,10 @@ function secret() {
   return new TextEncoder().encode(s);
 }
 
+export function assertSessionSecretConfigured() {
+  secret();
+}
+
 const secure = () => process.env.NODE_ENV === 'production';
 
 export async function createSession(session: Session, days = 30) {
