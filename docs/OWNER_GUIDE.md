@@ -20,6 +20,6 @@ New guest orders have no linked user account (`user_id` is `NULL`). Existing cus
 
 Use the admin dashboard to manage the Supabase catalogue, stock, order status and payments. Do not expose the Supabase secret/service-role key in the browser or share it with customers.
 
-The home-page product grids are defined in `lib/menu.ts`, not in Supabase. Changing a product in Supabase does not change those grids. The WhatsApp number is fixed to +91 97460 42397 in `lib/settings.ts`.
+Use **Homepage grids** in the dashboard to add, edit or remove homepage cards, including their images, descriptions and prices. Mark a combo containing wine so the wine setting and age check apply. These cards are separate from **Products** in the shop catalogue. The existing homepage menu remains visible until the first change is saved; after that, its entries are stored in Supabase settings. Checkout rechecks prices and availability on the server and asks customers to refresh if a price has changed. The WhatsApp number is fixed to +91 97460 42397 in `lib/settings.ts`.
 
 Wine age confirmation remains active when enabled in the shop settings. Confirm applicable licensing requirements with the Excise Department.
