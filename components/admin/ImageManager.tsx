@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 
-type Props = { name: string; initial: string[]; max?: number; folder?: 'products' | 'branding'; label?: string };
+type Props = { name: string; initial: string[]; max?: number; folder?: 'products' | 'branding'; label?: string; onBusyChange?: (busy: boolean) => void };
 
 /** Resize + re-encode in the browser so uploads are small and fast on mobile data. */
 async function compress(file: File, maxSide = 1400, quality = 0.82): Promise<Blob> {
@@ -32,7 +32,7 @@ async function compress(file: File, maxSide = 1400, quality = 0.82): Promise<Blo
   }
 }
 
-export default function ImageManager({ name, initial, max = 8, folder = 'products', label = 'Images' }: Props) {
+export default function ImageManager({ name, initial, max = 8, folder = 'products', label = 'Images', onBusyChange }: Props) {
   const [urls, setUrls] = useState<string[]>(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -43,6 +43,7 @@ export default function ImageManager({ name, initial, max = 8, folder = 'product
     if (!files || files.length === 0) return;
     setError('');
     setBusy(true);
+    onBusyChange?.(true);
     const room = max - urls.length;
     const added: string[] = [];
     try {
@@ -63,6 +64,7 @@ export default function ImageManager({ name, initial, max = 8, folder = 'product
       setUrls((u) => [...u, ...added]);
     } finally {
       setBusy(false);
+      onBusyChange?.(false);
       if (inputRef.current) inputRef.current.value = '';
     }
   }

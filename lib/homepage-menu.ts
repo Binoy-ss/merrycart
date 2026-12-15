@@ -1,0 +1,54 @@
+import { cache } from 'react';
+import { z } from 'zod';
+import { db } from '@/lib/supabase/admin';
+import { DEFAULT_MENU } from '@/lib/menu';
+
+const section = z.enum(['combos', 'cakes', 'candles', 'wines']);
+const image = z.string().min(1).max(2048).refine((value) => {
+  if (value.startsWith('/') && !value.startsWith('//') && !value.includes('\\')) return true;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' || url.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}, 'Choose a valid image.');
+
+export const menuItemSchema = z.object({
+  id: z.string().regex(/^[a-z0-9-]{1,80}$/),
+  section,
+  kind: section,
+  name: z.string().trim().min(1).max(120),
+  description: z.string().trim().max(3000),
+  image,
+  originalPrice: z.number().finite().min(0).max(10_000_000).multipleOf(0.01),
+  offerPrice: z.number().finite().min(0).max(10_000_000).multipleOf(0.01),
+}).refine((item) => item.offerPrice <= item.originalPrice, 'Offer price cannot exceed the original price.')
+  .refine((item) => item.section === 'combos'
+    ? item.kind === 'combos' || item.kind === 'wines'
+    : item.kind === item.section, 'Invalid section or wine selection.');
+
+const menuSchema = z.array(menuItemSchema).max(300).refine(
+  (items) => new Set(items.map((item) => item.id)).size === items.length,
+  'Menu item IDs must be unique.',
+);
+
+export async function readHomepageMenu() {
+  const { data, error } = await db().from('settings').select('value').eq('key', 'homepage_menu').maybeSingle();
+  if (error) throw new Error('Could not load the homepage menu.', { cause: error });
+  if (!data) return { items: DEFAULT_MENU, stored: false, value: null };
+  const parsed = menuSchema.safeParse(data.value);
+  if (!parsed.success) throw new Error('The saved homepage menu is invalid.', { cause: parsed.error });
+  return { items: parsed.data, stored: true, value: data.value };
+}
+
+export const getHomepageMenu = cache(async () => (await readHomepageMenu()).items);
+
+export const getHomepageMenuForDisplay = cache(async () => {
+  try {
+    return await getHomepageMenu();
+  } catch (error) {
+    console.error('[homepage-menu] Could not load menu for display:', error);
+    return null;
+  }
+});

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { getSettings } from '@/lib/settings';
-import { CAKES, CANDLES, COMBOS, WINES } from '@/lib/menu';
+import { getHomepageMenuForDisplay } from '@/lib/homepage-menu';
 import { MenuCard } from '@/components/Storefront';
 
 export const dynamic = 'force-dynamic';
@@ -34,8 +34,11 @@ function Price({ original, offer, dark = false }: { original: number; offer: num
 }
 
 export default async function HomePage() {
-  const s = await getSettings();
-  const combos = COMBOS.filter((c) => s.wine_enabled || c.kind !== 'wines');
+  const [s, menu] = await Promise.all([getSettings(), getHomepageMenuForDisplay()]);
+  const combos = (menu ?? []).filter((c) => c.section === 'combos' && (s.wine_enabled || c.kind !== 'wines'));
+  const cakes = (menu ?? []).filter((c) => c.section === 'cakes');
+  const candles = (menu ?? []).filter((c) => c.section === 'candles');
+  const wines = (menu ?? []).filter((c) => c.section === 'wines');
 
   return (
     <>
@@ -60,6 +63,7 @@ export default async function HomePage() {
         </div>
       </div>
 
+      {menu ? <>
       <section id="combos" className="border-b border-gold-200 bg-gold-50 py-16 sm:py-20">
         <div className="container-page">
           <Heading kicker="Better together" title="Our combo offers" />
@@ -78,10 +82,10 @@ export default async function HomePage() {
       <section id="cakes" className="container-page scroll-mt-28 py-16 sm:py-20">
         <Heading as="h1" kicker="Fresh from the bakery" title="Cakes for every celebration" />
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
-          {CAKES.map((c, i) => (
+          {cakes.map((c) => (
             <MenuCard key={c.id} item={c} compact className={CARD} imgClassName={`aspect-[4/3] ${IMG}`}>
               <h2 className="text-sm font-bold sm:text-base">{c.name}</h2>
-              <p className="mt-1 text-xs text-stone-500">Celebration collection {i + 1}</p>
+              <p className="mt-1 text-xs text-stone-500">{c.description}</p>
               <Price original={c.originalPrice} offer={c.offerPrice} />
             </MenuCard>
           ))}
@@ -92,9 +96,10 @@ export default async function HomePage() {
         <div className="container-page">
           <Heading kicker="Light up the moment" title="Handpicked candles" />
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5">
-            {CANDLES.map((c) => (
+            {candles.map((c) => (
               <MenuCard key={c.id} item={c} compact className="group overflow-hidden rounded-lg bg-cream-50 ring-1 ring-stone-200" imgClassName={`aspect-square ${IMG}`}>
                 <h3 className="text-sm font-bold sm:text-base">{c.name}</h3>
+                <p className="mt-1 text-xs text-stone-500">{c.description}</p>
                 <Price original={c.originalPrice} offer={c.offerPrice} />
               </MenuCard>
             ))}
@@ -106,15 +111,18 @@ export default async function HomePage() {
         <section className="container-page py-16 sm:py-20">
           <Heading kicker="For special toasts" title="Wine selection" />
           <div className="grid gap-4 sm:grid-cols-3">
-            {WINES.map((w) => (
+            {wines.map((w) => (
               <MenuCard key={w.id} item={w} className="overflow-hidden rounded-lg bg-wine-950 text-white ring-1 ring-wine-800" imgClassName="aspect-[4/3] w-full object-cover opacity-90" bodyClassName="p-5">
                 <h3 className="text-lg font-bold !text-white">{w.name}</h3>
-                <p className="mt-1 text-sm text-wine-100">Available in selected sizes</p>
+                <p className="mt-1 text-sm text-wine-100">{w.description}</p>
                 <Price original={w.originalPrice} offer={w.offerPrice} dark />
               </MenuCard>
             ))}
           </div>
         </section>
+      )}
+      </> : (
+        <p id="combos" role="status" className="container-page py-12 text-center text-stone-700">The menu is temporarily unavailable. Please try again later.</p>
       )}
 
       {(s.offer_title || s.offer_text) && (

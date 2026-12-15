@@ -1,9 +1,11 @@
 import Link from 'next/link';
 import { getCategories } from '@/lib/catalog';
 import { CartButton } from '@/components/Storefront';
+import { getHomepageMenuForDisplay } from '@/lib/homepage-menu';
+import { getSettings } from '@/lib/settings';
 
 export default async function Header() {
-  const categories = await getCategories();
+  const [categories, menu, settings] = await Promise.all([getCategories(), getHomepageMenuForDisplay(), getSettings()]);
 
   return (
     <header className="sticky top-0 z-40 border-b border-gold-200/60 bg-cream-50/95 backdrop-blur">
@@ -30,7 +32,7 @@ export default async function Header() {
         </form>
 
         <div className="ml-auto flex items-center gap-2 lg:ml-0">
-          <CartButton />
+          <CartButton items={(menu ?? []).filter((item) => settings.wine_enabled || item.kind !== 'wines')} menuAvailable={menu !== null} />
         </div>
       </div>
 

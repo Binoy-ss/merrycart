@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { isAgeVerified } from '@/lib/session';
 import { getSettings } from '@/lib/settings';
 import { sameOrigin } from '@/lib/request';
-import { MENU } from '@/lib/menu';
+import { getHomepageMenu } from '@/lib/homepage-menu';
+import type { MenuItem } from '@/lib/menu';
 import { placeOrder, tooManyOrders, whatsappUrl } from '@/lib/orders';
 import { inr, istToday, normalizePhone, prettyPhone } from '@/lib/utils';
 
@@ -17,12 +18,11 @@ const schema = z.object({
   // only the Google Maps link the checkout builds from the browser's location
   locationUrl: z.string().regex(/^https:\/\/www\.google\.com\/maps\?q=-?\d{1,3}(\.\d+)?,-?\d{1,3}(\.\d+)?$/).optional().or(z.literal('')),
   notes: z.string().trim().max(500).optional(),
-  items: z.array(z.object({ id: z.string().max(80), qty: z.number().int().min(1).max(20) })).min(1).max(30),
+  items: z.array(z.object({ id: z.string().max(80), qty: z.number().int().min(1).max(20), expectedPrice: z.number().finite().min(0) })).min(1).max(30),
 });
 
 const err = (error: string, status: number, code?: string) => NextResponse.json({ error, code }, { status });
 
-/** Orders for the home-page menu. Prices always come from lib/menu, never from the browser. */
 export async function POST(req: Request) {
   if (!sameOrigin(req)) return err('Forbidden', 403);
 
@@ -33,9 +33,20 @@ export async function POST(req: Request) {
   if (!phone) return err('Enter a valid 10-digit Indian mobile number.', 400);
   if (input.deliveryDate && input.deliveryDate < istToday()) return err('Delivery date cannot be in the past.', 400);
 
-  const lines = input.items.map(({ id, qty }) => ({ item: MENU.get(id), qty }));
-  if (lines.some((l) => !l.item)) return err('An item in your cart is no longer available. Please remove it and try again.', 400);
-  const items = lines as { item: NonNullable<(typeof lines)[number]['item']>; qty: number }[];
+  let menu;
+  try {
+    menu = new Map((await getHomepageMenu()).map((item) => [item.id, item]));
+  } catch (error) {
+    console.error('[quick-orders] Could not load the homepage menu:', error);
+    return err('Ordering is temporarily unavailable. Please try again later.', 503);
+  }
+  const items: { item: MenuItem; qty: number }[] = [];
+  for (const { id, qty, expectedPrice } of input.items) {
+    const item = menu.get(id);
+    if (!item) return err('An item in your cart is no longer available. Refresh the page and remove it.', 409);
+    if (item.offerPrice !== expectedPrice) return err('A price has changed. Refresh the page and review your order.', 409);
+    items.push({ item, qty });
+  }
 
   const settings = await getSettings();
   if (!settings.whatsapp_number) return err('Ordering is temporarily unavailable. Please contact the shop directly.', 503);
