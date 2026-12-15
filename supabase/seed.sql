@@ -21,7 +21,7 @@ on conflict (slug) do nothing;
 insert into settings (key, value) values
   ('shop_name',           '"Crumb, Wick & Vine"'),
   ('tagline',             '"Cakes, candles & wines for every celebration"'),
-  ('whatsapp_number',     '"919476043297"'),
+  ('whatsapp_number',     '"919746042397"'),
   ('phone',               '"+91 99999 99999"'),
   ('address',             '"Main Road, Kollam, Kerala 691001"'),
   ('working_hours',       '"Mon–Sat 9:00 AM – 8:00 PM, Sun 10:00 AM – 6:00 PM"'),

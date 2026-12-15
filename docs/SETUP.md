@@ -37,7 +37,7 @@ npm run dev
 - Shop: http://localhost:3000
 - Customer login and order history are disabled. `/login` redirects to the shop.
 - Admin pages and APIs are disabled and return 404.
-- The shop WhatsApp number is fixed to +91 94760 43297 in `lib/settings.ts`; older database and environment values do not override it.
+- The shop WhatsApp number is fixed to +91 97460 42397 in `lib/settings.ts`; older database and environment values do not override it.
 
 ## 4. Guest orders
 

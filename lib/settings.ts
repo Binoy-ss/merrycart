@@ -6,7 +6,7 @@ export const DEFAULT_SETTINGS: Settings = {
   shop_name: 'Merry Cart',
   tagline: 'Cakes, candles & wines for every celebration',
   logo_url: '',
-  whatsapp_number: '919476043297',
+  whatsapp_number: '919746042397',
   phone: '',
   address: '',
   working_hours: '',

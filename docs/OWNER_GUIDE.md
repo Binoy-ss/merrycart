@@ -20,6 +20,6 @@ New guest orders have no linked user account (`user_id` is `NULL`). Existing cus
 
 The web admin dashboard cannot currently manage products, stock, order status, or payments. Do not expose the Supabase secret/service-role key in the browser or share it with customers. Make any necessary data changes only through the Supabase dashboard using an authorized account.
 
-The home-page product grids are defined in `lib/menu.ts`, not in Supabase. Changing a product in Supabase does not change those grids. The WhatsApp number is fixed to +91 94760 43297 in `lib/settings.ts`.
+The home-page product grids are defined in `lib/menu.ts`, not in Supabase. Changing a product in Supabase does not change those grids. The WhatsApp number is fixed to +91 97460 42397 in `lib/settings.ts`.
 
 Wine age confirmation remains active when enabled in the shop settings. Confirm applicable licensing requirements with the Excise Department.
