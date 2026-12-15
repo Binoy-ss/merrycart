@@ -6,7 +6,7 @@ Allow about 45 minutes the first time. You need: a computer with Node.js 18.18+ 
 
 1. Sign up at supabase.com → **New project**. Choose the Mumbai (ap-south-1) region for speed in Kerala. Save the database password somewhere safe.
 2. Open **SQL Editor → New query**, paste the whole of `supabase/schema.sql`, click **Run**.
-3. Open `supabase/seed.sql`. Update the `whatsapp_number` and `phone` settings, then paste it into a new query and **Run**. The admin allowlist seed is unused while admin access is disabled.
+3. Open `supabase/seed.sql`, update the `phone` setting, then paste it into a new query and **Run**. The admin allowlist seed is unused while admin access is disabled.
 4. Go to **Project Settings → API Keys** and copy:
    - Project URL → `SUPABASE_URL`
    - A secret API key → `SUPABASE_SECRET_KEY` (**server-only; never share or put in the browser**)
@@ -24,7 +24,6 @@ Fill in:
 | Variable | Value |
 |---|---|
 | `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | from step 1; legacy installs may use `SUPABASE_SERVICE_ROLE_KEY` |
-| `SHOP_WHATSAPP_NUMBER` | e.g. `919876543210` |
 | `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` locally, your real domain on Vercel |
 | `LEGAL_DRINKING_AGE` | `23` |
 
@@ -38,6 +37,7 @@ npm run dev
 - Shop: http://localhost:3000
 - Customer login and order history are disabled. `/login` redirects to the shop.
 - Admin pages and APIs are disabled and return 404.
+- The shop WhatsApp number is fixed to +91 94760 43297 in `lib/settings.ts`; older database and environment values do not override it.
 
 ## 4. Guest orders
 
@@ -63,7 +63,7 @@ Customers can order without creating an account or receiving an OTP. Checkout co
 
 - **Authentication:** customer login, order history, and admin access are disabled. The public shop supports guest orders.
 - **Buy Now:** `/api/orders` checks age gate, stock and price on the server, creates a **Pending** guest order, then the browser opens UPI with the server-calculated amount and WhatsApp with the order details. The UPI payee ID is configured in `lib/upi.ts`.
-- **Instant updates:** storefront pages are rendered on request, so product or settings changes in Supabase show on the website immediately without redeploying.
+- **Product updates:** the shop catalogue uses Supabase, but the home-page grids and their checkout prices are currently defined in `lib/menu.ts` and require a code change and redeployment.
 - **Stock:** deducted when an order moves past Pending, returned if it is later cancelled.
 
 ## Troubleshooting
@@ -72,5 +72,5 @@ Customers can order without creating an account or receiving an OTP. Checkout co
 |---|---|
 | "Supabase env vars missing" | `.env.local` not filled in / not loaded. Restart `npm run dev` |
 | `/admin` returns 404 | Admin pages and APIs are intentionally disabled |
-| Buy Now says ordering is unavailable | Check that `SHOP_WHATSAPP_NUMBER` is set |
+| Buy Now fails | Check the Supabase configuration and server logs |
 | Images won't upload | Confirm the `product-images` bucket exists and is public |
