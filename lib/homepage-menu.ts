@@ -14,6 +14,8 @@ const image = z.string().min(1).max(2048).refine((value) => {
   }
 }, 'Choose a valid image.');
 
+export const homepageImagesSchema = z.array(image).min(1, 'Choose at least one image.').max(5, 'Choose up to 5 images.');
+
 export const menuItemSchema = z.object({
   id: z.string().regex(/^[a-z0-9-]{1,80}$/),
   section,
@@ -21,9 +23,11 @@ export const menuItemSchema = z.object({
   name: z.string().trim().min(1).max(120),
   description: z.string().trim().max(3000),
   image,
+  images: homepageImagesSchema.optional(),
   originalPrice: z.number().finite().min(0).max(10_000_000).multipleOf(0.01),
   offerPrice: z.number().finite().min(0).max(10_000_000).multipleOf(0.01),
-}).refine((item) => item.offerPrice <= item.originalPrice, 'Offer price cannot exceed the original price.')
+}).refine((item) => !item.images || item.images[0] === item.image, 'The first image must be the main image.')
+  .refine((item) => item.offerPrice <= item.originalPrice, 'Offer price cannot exceed the original price.')
   .refine((item) => item.section === 'combos'
     ? item.kind === 'combos' || item.kind === 'wines'
     : item.kind === item.section, 'Invalid section or wine selection.');

@@ -8,6 +8,7 @@ export type MenuItem = {
   name: string;
   description: string;
   image: string;
+  images?: string[];
   originalPrice: number;
   offerPrice: number;
 };

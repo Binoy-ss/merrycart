@@ -100,6 +100,29 @@ test('homepage items can be edited, added and removed without losing the initial
   assert.equal(store.getValue().length, 1);
 });
 
+test('homepage items preserve legacy images and save up to five ordered images', async () => {
+  const { store, homepage, actions } = setup();
+  assert.equal((await homepage.getHomepageMenu())[0].image, '/cake.jpg');
+  const images = ['/first.jpg', '/second.jpg', '/third.jpg', '/fourth.jpg', '/fifth.jpg'];
+  await assert.rejects(actions.saveHomepageItem(form({ images: JSON.stringify(images) })), /saved:/);
+  assert.deepEqual(store.getValue()[0].images, images);
+  assert.equal(store.getValue()[0].image, images[0]);
+  assert.deepEqual((await homepage.getHomepageMenu())[0].images, images);
+
+  const reordered = [images[1], images[0]];
+  await assert.rejects(actions.saveHomepageItem(form({ images: JSON.stringify(reordered) })), /saved:/);
+  assert.deepEqual(store.getValue()[0].images, reordered);
+  assert.equal(store.getValue()[0].image, reordered[0]);
+});
+
+test('homepage items reject missing, invalid and excessive images', async () => {
+  const { store, actions } = setup();
+  await assert.rejects(actions.saveHomepageItem(form({ images: '[]' })), /at least one image/);
+  await assert.rejects(actions.saveHomepageItem(form({ images: JSON.stringify(['/valid.jpg', 'javascript:alert(1)']) })), /valid image/);
+  await assert.rejects(actions.saveHomepageItem(form({ images: JSON.stringify(Array(6).fill('/cake.jpg')) })), /up to 5 images/);
+  assert.equal(store.getValue(), null);
+});
+
 test('invalid input, stale updates, database failures and unauthorized edits fail closed', async () => {
   const { store, homepage, actions, deny } = setup();
   await assert.rejects(actions.saveHomepageItem(form({ offerPrice: '200' })), /Offer price/);

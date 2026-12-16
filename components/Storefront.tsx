@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { MenuItem } from '@/lib/menu';
 import { buildUpiPaymentUrl, MERCART_UPI_ID } from '@/lib/upi';
@@ -64,6 +64,48 @@ function Prices({ item, qty = 1 }: { item: MenuItem; qty?: number }) {
     <div className="mt-2 flex items-center gap-2">
       <span className="text-sm text-stone-400 line-through">{inr(item.originalPrice * qty)}</span>
       <span className="font-extrabold text-wine-700">{inr(item.offerPrice * qty)}</span>
+    </div>
+  );
+}
+
+function HomeImageGallery({ item, imgClassName }: { item: MenuItem; imgClassName: string }) {
+  const images = item.images ?? [item.image];
+  const track = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState(0);
+
+  if (images.length === 1) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={images[0]} alt={item.name} className={imgClassName} />
+    );
+  }
+
+  function showImage(index: number) {
+    const element = track.current;
+    if (element) element.scrollTo({ left: index * element.clientWidth, behavior: 'smooth' });
+  }
+
+  return (
+    <div className="relative">
+      <div
+        ref={track}
+        role="region"
+        aria-label={`${item.name} photos`}
+        tabIndex={0}
+        onScroll={(event) => {
+          const element = event.currentTarget;
+          setActive(Math.round(element.scrollLeft / element.clientWidth));
+        }}
+        className="homepage-image-track flex snap-x snap-mandatory overflow-x-auto"
+      >
+        {images.map((src, index) => (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img key={`${src}-${index}`} src={src} alt={`${item.name}, photo ${index + 1} of ${images.length}`} draggable={false} loading={index === 0 ? undefined : 'lazy'} className={`${imgClassName} shrink-0 snap-start`} />
+        ))}
+      </div>
+      <button type="button" aria-label={`Previous photo of ${item.name}`} onClick={() => showImage(active - 1)} disabled={active === 0} className="absolute left-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-wine-900 shadow disabled:opacity-40">‹</button>
+      <button type="button" aria-label={`Next photo of ${item.name}`} onClick={() => showImage(active + 1)} disabled={active >= images.length - 1} className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-wine-900 shadow disabled:opacity-40">›</button>
+      <span className="pointer-events-none absolute bottom-2 right-2 rounded-full bg-black/70 px-2 py-1 text-xs text-white" aria-hidden="true">{active + 1} / {images.length}</span>
     </div>
   );
 }
@@ -215,8 +257,7 @@ export function MenuCard({ item, className, imgClassName, bodyClassName = 'p-3 s
         if (e.currentTarget.contains(t) && !t.closest('button, a, input, textarea, select')) setView('details');
       }}
     >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={item.image} alt={item.name} className={imgClassName} />
+      <HomeImageGallery item={item} imgClassName={imgClassName} />
       <div className={bodyClassName}>
         {children}
         <div className="mt-3 grid grid-cols-2 gap-2">

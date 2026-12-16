@@ -4,7 +4,7 @@ import { randomUUID } from 'crypto';
 import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/auth';
 import { done, fail } from '@/lib/flash';
-import { menuItemSchema, readHomepageMenu } from '@/lib/homepage-menu';
+import { homepageImagesSchema, menuItemSchema, readHomepageMenu } from '@/lib/homepage-menu';
 import type { MenuItem } from '@/lib/menu';
 import { db } from '@/lib/supabase/admin';
 
@@ -47,8 +47,10 @@ export async function saveHomepageItem(fd: FormData) {
   try {
     images = JSON.parse(str(fd, 'images'));
   } catch {
-    fail(back, 'Choose an image.');
+    fail(back, 'Choose at least one image.');
   }
+  const parsedImages = homepageImagesSchema.safeParse(images);
+  if (!parsedImages.success) fail(back, parsedImages.error.issues[0]?.message || 'Choose valid images.');
   const section = str(fd, 'section');
   const parsed = menuItemSchema.safeParse({
     id: id || randomUUID(),
@@ -56,7 +58,8 @@ export async function saveHomepageItem(fd: FormData) {
     kind: section === 'combos' && fd.get('contains_wine') === 'on' ? 'wines' : section,
     name: str(fd, 'name'),
     description: str(fd, 'description'),
-    image: Array.isArray(images) && images.length === 1 ? images[0] : '',
+    image: parsedImages.data[0],
+    images: parsedImages.data,
     originalPrice: str(fd, 'originalPrice') === '' ? NaN : Number(str(fd, 'originalPrice')),
     offerPrice: str(fd, 'offerPrice') === '' ? NaN : Number(str(fd, 'offerPrice')),
   });

@@ -39,7 +39,7 @@ export default function HomepageItemForm({ item, action }: { item: MenuItem | nu
         </div>
       </div>
       <div className="card p-5">
-        <ImageManager name="images" initial={item ? [item.image] : []} max={1} label="Homepage image" onBusyChange={setUploading} />
+        <ImageManager name="images" initial={item ? item.images ?? [item.image] : []} max={5} label="Homepage images (1–5)" onBusyChange={setUploading} />
       </div>
       <div className="flex gap-3">
         <button disabled={uploading} className="btn btn-primary">{uploading ? 'Uploading image…' : 'Save item'}</button>
