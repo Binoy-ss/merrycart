@@ -1,6 +1,14 @@
 import { slugify } from '@/lib/utils';
 
 export type MenuKind = 'combos' | 'cakes' | 'candles' | 'wines';
+export type CandleVariant = {
+  id: string;
+  colour: string;
+  swatch: string;
+  image?: string;
+  originalPrice: number;
+  offerPrice: number;
+};
 export type MenuItem = {
   id: string;
   section: MenuKind;
@@ -11,7 +19,13 @@ export type MenuItem = {
   images?: string[];
   originalPrice: number;
   offerPrice: number;
+  variants?: CandleVariant[];
 };
+
+export function menuSelection(item: MenuItem, variantId?: string) {
+  if (item.variants?.length) return item.variants.find((variant) => variant.id === variantId);
+  return variantId ? undefined : item;
+}
 
 const CAKE_IMG = '/Assets/Cakes/cake1.jpg';
 const candleImg = (n: number) => `/Assets/Candels/WhatsApp Image 2026-12-12 at 8.28.20 AM${['', ' (1)', ' (2)'][n]}.jpeg`;

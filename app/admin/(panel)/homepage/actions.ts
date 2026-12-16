@@ -52,6 +52,12 @@ export async function saveHomepageItem(fd: FormData) {
   const parsedImages = homepageImagesSchema.safeParse(images);
   if (!parsedImages.success) fail(back, parsedImages.error.issues[0]?.message || 'Choose valid images.');
   const section = str(fd, 'section');
+  let variants: unknown;
+  try {
+    variants = JSON.parse(str(fd, 'variants') || '[]');
+  } catch {
+    fail(back, 'Please check the colour variations.');
+  }
   const parsed = menuItemSchema.safeParse({
     id: id || randomUUID(),
     section,
@@ -62,6 +68,7 @@ export async function saveHomepageItem(fd: FormData) {
     images: parsedImages.data,
     originalPrice: str(fd, 'originalPrice') === '' ? NaN : Number(str(fd, 'originalPrice')),
     offerPrice: str(fd, 'offerPrice') === '' ? NaN : Number(str(fd, 'offerPrice')),
+    variants,
   });
   if (!parsed.success) fail(back, parsed.error.issues[0]?.message || 'Please check the form.');
   const item = parsed.data;

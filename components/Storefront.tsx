@@ -2,22 +2,26 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import type { MenuItem } from '@/lib/menu';
+import { menuSelection, type MenuItem } from '@/lib/menu';
 import { buildUpiPaymentUrl, MERCART_UPI_ID } from '@/lib/upi';
 import { istToday, normalizePhone } from '@/lib/utils';
 import TermsDialog from '@/components/TermsDialog';
 import OrderConfirmation, { type PlacedOrder } from '@/components/OrderConfirmation';
 
-type Line = { id: string; qty: number };
+type Line = { id: string; qty: number; variantId?: string; colour?: string; unitPrice?: number };
 const CART_KEY = 'merry-cart';
 const CART_EVENT = 'merry-cart-update';
 const inr = (v: number) => `₹${v.toLocaleString('en-IN')}`;
-const totalOf = (lines: Line[], menu: Map<string, MenuItem>) => lines.reduce((s, l) => s + (menu.get(l.id)?.offerPrice ?? 0) * l.qty, 0);
+const selectionFor = (line: Line, menu: Map<string, MenuItem>) => {
+  const item = menu.get(line.id);
+  return item ? menuSelection(item, line.variantId) : undefined;
+};
+const totalOf = (lines: Line[], menu: Map<string, MenuItem>) => lines.reduce((s, l) => s + (l.unitPrice ?? selectionFor(l, menu)?.offerPrice ?? 0) * l.qty, 0);
 
 function readCart(): Line[] {
   try {
     const raw = JSON.parse(localStorage.getItem(CART_KEY) || '[]');
-    return Array.isArray(raw) ? raw.filter((l) => typeof l?.id === 'string' && Number.isInteger(l.qty) && l.qty > 0 && l.qty <= 20) : [];
+    return Array.isArray(raw) ? raw.filter((l) => typeof l?.id === 'string' && Number.isInteger(l.qty) && l.qty > 0 && l.qty <= 20 && (l.variantId === undefined || typeof l.variantId === 'string') && (l.colour === undefined || typeof l.colour === 'string') && (l.unitPrice === undefined || (typeof l.unitPrice === 'number' && Number.isFinite(l.unitPrice) && l.unitPrice >= 0))) : [];
   } catch {
     return [];
   }
@@ -59,7 +63,7 @@ function Modal({ title, onClose, drawer = false, children }: { title: string; on
   );
 }
 
-function Prices({ item, qty = 1 }: { item: MenuItem; qty?: number }) {
+function Prices({ item, qty = 1 }: { item: { originalPrice: number; offerPrice: number }; qty?: number }) {
   return (
     <div className="mt-2 flex items-center gap-2">
       <span className="text-sm text-stone-400 line-through">{inr(item.originalPrice * qty)}</span>
@@ -154,7 +158,7 @@ function Checkout({ lines, menu, onPlaced }: { lines: Line[]; menu: Map<string, 
       const res = await fetch('/api/quick-orders', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ ...form, items: lines.map((line) => ({ ...line, expectedPrice: menu.get(line.id)?.offerPrice })) }),
+        body: JSON.stringify({ ...form, items: lines.map((line) => ({ id: line.id, qty: line.qty, variantId: line.variantId, expectedColour: line.colour, expectedPrice: line.unitPrice ?? selectionFor(line, menu)?.offerPrice })) }),
       });
       const data = await res.json().catch(() => ({}));
       if (data.code === 'AGE_REQUIRED') {
@@ -233,19 +237,45 @@ export function MenuCard({ item, className, imgClassName, bodyClassName = 'p-3 s
 }) {
   const [view, setView] = useState<'details' | 'buy' | null>(null);
   const [qty, setQty] = useState(1);
-  const close = () => setView(null);
+  const [variantId, setVariantId] = useState(item.variants?.[0]?.id);
+  const [message, setMessage] = useState('');
+  const selection = menuSelection(item, variantId);
+  const hasVariants = !!item.variants?.length;
+  const isCandle = item.section === 'candles';
+  const close = () => {
+    setView(null);
+    setQty(1);
+    setVariantId(item.variants?.[0]?.id);
+    setMessage('');
+  };
 
   function addToCart() {
+    if (!selection) {
+      setMessage('This colour is no longer available. Refresh the page.');
+      return;
+    }
     const cart = readCart();
-    const line = cart.find((l) => l.id === item.id);
-    if (line) line.qty = Math.min(20, line.qty + 1);
-    else cart.push({ id: item.id, qty: 1 });
+    const line = cart.find((l) => l.id === item.id && l.variantId === variantId);
+    const amount = isCandle ? qty : 1;
+    if (line && ((line.unitPrice !== undefined && line.unitPrice !== selection.offerPrice) || ('colour' in selection && line.colour !== selection.colour))) {
+      setMessage('This selection has changed. Remove it from your cart before adding it again.');
+      setView('details');
+      return;
+    }
+    if (line && line.qty + amount > 20) {
+      setMessage('You can add up to 20 of each selection.');
+      setView('details');
+      return;
+    }
+    if (line) { line.qty += amount; line.unitPrice = selection.offerPrice; }
+    else cart.push({ id: item.id, qty: amount, variantId, colour: 'colour' in selection ? selection.colour : undefined, unitPrice: selection.offerPrice });
     writeCart(cart);
+    setMessage('');
     close();
   }
 
   function buyNow() {
-    setView('buy');
+    setView(isCandle ? 'details' : 'buy');
   }
 
   return (
@@ -262,7 +292,7 @@ export function MenuCard({ item, className, imgClassName, bodyClassName = 'p-3 s
         {children}
         <div className="mt-3 grid grid-cols-2 gap-2">
           <button type="button" onClick={() => setView('details')} className="btn btn-outline btn-sm w-full">Details</button>
-          <button type="button" onClick={addToCart} className="btn btn-primary btn-sm w-full">Add to cart</button>
+          <button type="button" onClick={() => isCandle ? setView('details') : addToCart()} className="btn btn-primary btn-sm w-full">Add to cart</button>
         </div>
         <button type="button" onClick={buyNow} className={compact ? 'btn btn-primary btn-sm mt-3 w-full' : 'btn btn-primary mt-4 w-full'}>Buy Now</button>
       </div>
@@ -270,11 +300,36 @@ export function MenuCard({ item, className, imgClassName, bodyClassName = 'p-3 s
       {view === 'details' && (
         <Modal title={item.name} onClose={close}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={item.image} alt={item.name} className="aspect-[16/10] w-full object-cover sm:aspect-[16/9]" />
+          <img src={selection && 'image' in selection ? selection.image || item.image : item.image} alt={hasVariants && selection && 'colour' in selection ? `${item.name} - ${selection.colour}` : item.name} className="aspect-[16/10] w-full object-cover transition sm:aspect-[16/9]" />
           <div className="p-5 sm:p-6">
             <p className="text-sm leading-6 text-stone-600">{item.description}</p>
-            <Prices item={item} />
+            {selection && <Prices item={selection} />}
+            {hasVariants && (
+                <fieldset className="mt-5">
+                  <legend className="text-sm font-bold text-wine-900">Colour{selection && 'colour' in selection ? `: ${selection.colour}` : ''}</legend>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {item.variants?.map((variant) => (
+                      <button key={variant.id} type="button" aria-pressed={variantId === variant.id} onClick={() => { setVariantId(variant.id); setMessage(''); }} className={`flex min-h-11 items-center gap-2 rounded-full border px-3 py-2 text-sm font-semibold transition ${variantId === variant.id ? 'border-wine-700 bg-wine-50 text-wine-900 ring-1 ring-wine-700' : 'border-stone-300 hover:border-wine-500'}`}>
+                        <span className="h-6 w-6 rounded-full border border-stone-300" style={{ backgroundColor: variant.swatch }} aria-hidden="true" />{variant.colour}
+                      </button>
+                    ))}
+                  </div>
+                </fieldset>
+            )}
+            {isCandle && (
+              <>
+                <p className="mt-5 text-sm font-bold text-wine-900">Quantity</p>
+                <div className="mt-2 flex w-fit items-center rounded-full border border-stone-300">
+                  <button type="button" aria-label="Decrease quantity" disabled={qty <= 1} onClick={() => setQty((q) => Math.max(1, q - 1))} className="h-11 w-11 disabled:opacity-40">−</button>
+                  <span className="w-8 text-center text-sm font-bold" aria-live="polite">{qty}</span>
+                  <button type="button" aria-label="Increase quantity" disabled={qty >= 20} onClick={() => setQty((q) => Math.min(20, q + 1))} className="h-11 w-11 disabled:opacity-40">+</button>
+                </div>
+                {selection && <p className="mt-2 text-sm text-stone-600">Total: <strong>{inr(selection.offerPrice * qty)}</strong></p>}
+              </>
+            )}
+            {message && <p role="alert" className="mt-3 text-sm text-red-700">{message}</p>}
             <button type="button" onClick={addToCart} className="btn btn-primary mt-5 w-full">Add to cart</button>
+            {isCandle && <button type="button" onClick={() => setView('buy')} className="btn btn-outline mt-2 w-full">Buy now</button>}
           </div>
         </Modal>
       )}
@@ -283,10 +338,11 @@ export function MenuCard({ item, className, imgClassName, bodyClassName = 'p-3 s
         <Modal title="Checkout" onClose={close}>
           <div className="grid grid-cols-[88px_1fr] gap-4 border-b border-stone-100 p-5">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={item.image} alt="" className="h-24 w-[88px] rounded-md object-cover" />
+            <img src={selection && 'image' in selection ? selection.image || item.image : item.image} alt="" className="h-24 w-[88px] rounded-md object-cover" />
             <div>
               <p className="font-bold text-wine-900">{item.name}</p>
-              <Prices item={item} qty={qty} />
+              {selection && 'colour' in selection && <p className="text-sm text-stone-600">{selection.colour}</p>}
+              {selection && <Prices item={selection} qty={qty} />}
               <div className="mt-3 flex w-fit items-center rounded-full border border-stone-300">
                 <button type="button" aria-label="Decrease quantity" onClick={() => setQty((q) => Math.max(1, q - 1))} className="h-9 w-9">−</button>
                 <span className="w-8 text-center text-sm font-bold" aria-live="polite">{qty}</span>
@@ -294,7 +350,7 @@ export function MenuCard({ item, className, imgClassName, bodyClassName = 'p-3 s
               </div>
             </div>
           </div>
-          <Checkout lines={[{ id: item.id, qty }]} menu={new Map([[item.id, item]])} />
+          <Checkout lines={[{ id: item.id, qty, variantId, colour: selection && 'colour' in selection ? selection.colour : undefined, unitPrice: selection?.offerPrice }]} menu={new Map([[item.id, item]])} />
         </Modal>
       )}
     </article>
@@ -308,7 +364,10 @@ export function CartButton({ items, menuAvailable }: { items: MenuItem[]; menuAv
   const [placedOrder, setPlacedOrder] = useState<PlacedOrder | null>(null);
   const [cart, setCart] = useState<Line[]>([]);
   const menu = new Map(items.map((item) => [item.id, item]));
-  const hasUnavailableItems = cart.some((line) => !menu.has(line.id));
+  const hasUnavailableItems = cart.some((line) => {
+    const selection = selectionFor(line, menu);
+    return !selection || (line.unitPrice !== undefined && line.unitPrice !== selection.offerPrice) || ('colour' in selection && line.colour !== selection.colour);
+  });
   const count = cart.reduce((s, l) => s + l.qty, 0);
 
   useEffect(() => {
@@ -350,15 +409,19 @@ export function CartButton({ items, menuAvailable }: { items: MenuItem[]; menuAv
               <div className="p-4">
                 {cart.map((line) => {
                   const item = menu.get(line.id);
+                  const selection = selectionFor(line, menu);
+                  const unavailable = !selection || (line.unitPrice !== undefined && line.unitPrice !== selection.offerPrice) || ('colour' in selection && line.colour !== selection.colour);
                   return (
-                    <article key={line.id} className="mb-3 grid grid-cols-[72px_1fr_auto] gap-3 rounded-lg border border-stone-200 p-3">
+                    <article key={`${line.id}:${line.variantId ?? ''}`} className="mb-3 grid grid-cols-[72px_1fr_auto] gap-3 rounded-lg border border-stone-200 p-3">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      {item ? <img src={item.image} alt="" className="h-20 w-[72px] rounded-md object-cover" /> : <div className="h-20 w-[72px] rounded-md bg-stone-100" />}
+                      {item ? <img src={selection && 'image' in selection ? selection.image || item.image : item.image} alt="" className="h-20 w-[72px] rounded-md object-cover" /> : <div className="h-20 w-[72px] rounded-md bg-stone-100" />}
                       <div>
                         <p className="text-sm font-bold text-wine-900">{item?.name ?? 'Item no longer available'}{line.qty > 1 ? ` × ${line.qty}` : ''}</p>
-                        {item && <p className="mt-1 font-extrabold text-wine-700">{inr(item.offerPrice * line.qty)}</p>}
+                        {(line.colour || (selection && 'colour' in selection)) && <p className="text-sm text-stone-600">{line.colour ?? (selection && 'colour' in selection ? selection.colour : '')}</p>}
+                        {unavailable && <p className="text-sm text-red-700">Selection or price changed. Remove and add again.</p>}
+                        {(line.unitPrice !== undefined || selection) && <p className="mt-1 font-extrabold text-wine-700">{inr((line.unitPrice ?? selection!.offerPrice) * line.qty)}</p>}
                       </div>
-                      <button type="button" onClick={() => writeCart(cart.filter((l) => l.id !== line.id))} className="h-8 text-xs font-bold text-red-600">Remove</button>
+                      <button type="button" onClick={() => writeCart(cart.filter((l) => l.id !== line.id || l.variantId !== line.variantId))} className="h-8 text-xs font-bold text-red-600">Remove</button>
                     </article>
                   );
                 })}
@@ -368,7 +431,7 @@ export function CartButton({ items, menuAvailable }: { items: MenuItem[]; menuAv
                       <span className="font-bold text-stone-700">Cart total</span>
                       <span className="text-xl font-extrabold text-wine-800">{inr(totalOf(cart, menu))}</span>
                     </div>
-                    {hasUnavailableItems && <p role="status" className="mt-2 text-sm text-red-700">Remove unavailable items before checkout.</p>}
+                    {hasUnavailableItems && <p role="status" className="mt-2 text-sm text-red-700">Remove unavailable or changed items before checkout.</p>}
                     <button type="button" disabled={hasUnavailableItems} onClick={startCheckout} className="btn btn-primary mt-4 w-full">Checkout</button>
                   </>
                 )}

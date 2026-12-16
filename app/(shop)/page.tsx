@@ -105,7 +105,11 @@ export default async function HomePage() {
               <MenuCard key={c.id} item={c} compact className="group overflow-hidden rounded-lg bg-cream-50 ring-1 ring-stone-200" imgClassName={`aspect-square ${IMG}`}>
                 <h3 className="text-sm font-bold sm:text-base">{c.name}</h3>
                 <p className="mt-1 text-xs text-stone-500">{c.description}</p>
-                <Price original={c.originalPrice} offer={c.offerPrice} />
+                {c.variants?.length ? (
+                  <p className="mt-3 font-extrabold text-wine-700">
+                    {new Set(c.variants.map((variant) => variant.offerPrice)).size > 1 ? 'From ' : ''}₹{Math.min(...c.variants.map((variant) => variant.offerPrice)).toLocaleString('en-IN')}
+                  </p>
+                ) : <Price original={c.originalPrice} offer={c.offerPrice} />}
               </MenuCard>
             ))}
           </div>

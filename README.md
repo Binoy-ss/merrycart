@@ -6,6 +6,11 @@ without an account or OTP; orders are stored in Supabase and shared on WhatsApp.
 The password-protected dashboard is at `/admin/login` when Supabase and admin
 credentials are configured. Manage home-page grids under **Homepage grids**
 in the dashboard; they are separate from the Supabase shop catalogue.
+For a candle in **Homepage grids**, add its available colours, swatch colours,
+original and offer prices, and optional colour-specific image URLs or site paths.
+Each candle remains one card; leave colours empty for a single-price candle.
+If a colour or its price changes, customers must remove any outdated cart
+selection and add it again before checkout.
 The WhatsApp destination is fixed in `lib/settings.ts`.
 
 ## Development

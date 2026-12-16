@@ -16,6 +16,16 @@ const image = z.string().min(1).max(2048).refine((value) => {
 
 export const homepageImagesSchema = z.array(image).min(1, 'Choose at least one image.').max(5, 'Choose up to 5 images.');
 
+const price = z.number().finite().min(0).max(10_000_000).multipleOf(0.01);
+const variantSchema = z.object({
+  id: z.string().regex(/^[a-z0-9-]{1,80}$/),
+  colour: z.string().trim().min(1).max(60),
+  swatch: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Choose a valid swatch colour.'),
+  image: image.optional(),
+  originalPrice: price,
+  offerPrice: price,
+}).refine((variant) => variant.offerPrice <= variant.originalPrice, 'Colour offer price cannot exceed its original price.');
+
 export const menuItemSchema = z.object({
   id: z.string().regex(/^[a-z0-9-]{1,80}$/),
   section,
@@ -24,10 +34,14 @@ export const menuItemSchema = z.object({
   description: z.string().trim().max(3000),
   image,
   images: homepageImagesSchema.optional(),
-  originalPrice: z.number().finite().min(0).max(10_000_000).multipleOf(0.01),
-  offerPrice: z.number().finite().min(0).max(10_000_000).multipleOf(0.01),
+  originalPrice: price,
+  offerPrice: price,
+  variants: z.array(variantSchema).max(30).optional(),
 }).refine((item) => !item.images || item.images[0] === item.image, 'The first image must be the main image.')
   .refine((item) => item.offerPrice <= item.originalPrice, 'Offer price cannot exceed the original price.')
+  .refine((item) => !item.variants?.length || item.section === 'candles', 'Colour variations are only available for candles.')
+  .refine((item) => !item.variants || new Set(item.variants.map((variant) => variant.id)).size === item.variants.length, 'Colour variation IDs must be unique.')
+  .refine((item) => !item.variants || new Set(item.variants.map((variant) => variant.colour.toLowerCase())).size === item.variants.length, 'Colour names must be unique.')
   .refine((item) => item.section === 'combos'
     ? item.kind === 'combos' || item.kind === 'wines'
     : item.kind === item.section, 'Invalid section or wine selection.');

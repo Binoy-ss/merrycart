@@ -23,6 +23,7 @@ const initial = {
   id: 'cake', section: 'cakes', kind: 'cakes', name: 'Cake',
   description: 'Original', image: '/cake.jpg', originalPrice: 100, offerPrice: 80,
 };
+const menuModule = loadModule('lib/menu.ts', { '@/lib/utils': { slugify: (value) => value.toLowerCase().replaceAll(' ', '-') } });
 
 function setup() {
   let value = null;
@@ -148,6 +149,7 @@ test('quick checkout uses saved prices and rejects stale, missing and restricted
     '@/lib/settings': { getSettings: async () => ({ whatsapp_number: '919999999999', wine_enabled: wineEnabled, age_gate_enabled: true }) },
     '@/lib/request': { sameOrigin: () => true },
     '@/lib/homepage-menu': { getHomepageMenu: async () => menu },
+    '@/lib/menu': menuModule,
     '@/lib/orders': {
       tooManyOrders: async () => false,
       placeOrder: async (order) => { savedOrder = order; return { order_no: 'ORD-1' }; },
@@ -175,3 +177,62 @@ test('quick checkout uses saved prices and rejects stale, missing and restricted
   verified = true;
   assert.equal((await POST(request('cake', 80))).status, 404);
 });
+
+test('candle colours are validated, saved and kept when a candle is edited', async () => {
+    const { store, homepage, actions } = setup();
+    const variants = [
+      { id: 'red', colour: 'Red', swatch: '#ff0000', image: '/red.jpg', originalPrice: 120, offerPrice: 90 },
+      { id: 'white', colour: 'White', swatch: '#ffffff', originalPrice: 150, offerPrice: 110 },
+    ];
+    await assert.rejects(actions.saveHomepageItem(form({ section: 'candles', variants: JSON.stringify(variants) })), /saved:/);
+    assert.deepEqual((await homepage.getHomepageMenu())[0].variants, variants);
+    assert.deepEqual(store.getValue()[0].variants, variants);
+    await assert.rejects(actions.saveHomepageItem(form({ section: 'candles', variants: JSON.stringify([variants[0], { ...variants[1], id: 'red' }]) })), /IDs must be unique/);
+    await assert.rejects(actions.saveHomepageItem(form({ section: 'candles', variants: JSON.stringify([{ ...variants[0], offerPrice: 200 }]) })), /offer price/);
+    await assert.rejects(actions.saveHomepageItem(form({ section: 'cakes', variants: JSON.stringify(variants) })), /only available for candles/);
+    assert.deepEqual(store.getValue()[0].variants, variants);
+  });
+
+test('quick checkout validates colour and price and saves separate colour lines', async () => {
+    const variants = [
+      { id: 'red', colour: 'Red', swatch: '#ff0000', image: '/red.jpg', originalPrice: 120, offerPrice: 90 },
+      { id: 'white', colour: 'White', swatch: '#ffffff', originalPrice: 150, offerPrice: 110 },
+    ];
+    const menu = [{ ...initial, section: 'candles', kind: 'candles', variants }];
+    let savedOrder;
+    let whatsappLines;
+    const { POST } = loadModule('app/api/quick-orders/route.ts', {
+      'next/server': { NextResponse: { json: (body, options) => ({ body, status: options?.status ?? 200 }) } },
+      '@/lib/session': { isAgeVerified: () => false },
+      '@/lib/settings': { getSettings: async () => ({ whatsapp_number: '919999999999' }) },
+      '@/lib/request': { sameOrigin: () => true },
+      '@/lib/homepage-menu': { getHomepageMenu: async () => menu },
+      '@/lib/menu': menuModule,
+      '@/lib/orders': {
+        tooManyOrders: async () => false,
+        placeOrder: async (order) => { savedOrder = order; return { order_no: 'ORD-1' }; },
+        whatsappUrl: (_number, lines) => { whatsappLines = lines; return 'https://example.com/'; },
+      },
+      '@/lib/utils': { normalizePhone: () => '+919999999999', istToday: () => '2026-01-01', inr: String, prettyPhone: (p) => p },
+    });
+    const request = (items) => new Request('http://localhost/api/quick-orders', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'Test', phone: '9999999999', address: 'Test address', items }),
+    });
+    const red = { id: 'cake', variantId: 'red', expectedColour: 'Red', qty: 2, expectedPrice: 90 };
+    const white = { id: 'cake', variantId: 'white', expectedColour: 'White', qty: 3, expectedPrice: 110 };
+    assert.equal((await POST(request([{ ...red, variantId: undefined }]))).status, 409);
+    assert.equal((await POST(request([{ ...red, variantId: 'missing' }]))).status, 409);
+    assert.equal((await POST(request([{ ...red, expectedPrice: 80 }]))).status, 409);
+    assert.equal((await POST(request([{ ...red, expectedColour: 'Old red' }]))).status, 409);
+    assert.equal((await POST(request([{ ...red, qty: 0 }]))).status, 400);
+    assert.equal(savedOrder, undefined);
+    const result = await POST(request([red, white]));
+    assert.equal(result.body.total, 510);
+    assert.deepEqual(savedOrder.items.map(({ variant, qty, price }) => ({ variant, qty, price })), [
+      { variant: 'Red', qty: 2, price: 90 }, { variant: 'White', qty: 3, price: 110 },
+    ]);
+    assert.match(whatsappLines.join('\n'), /Cake \(Red\) x2/);
+    assert.match(whatsappLines.join('\n'), /Cake \(White\) x3/);
+    assert.match(whatsappLines.join('\n'), /red\.jpg/);
+  });

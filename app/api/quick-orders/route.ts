@@ -4,7 +4,7 @@ import { isAgeVerified } from '@/lib/session';
 import { getSettings } from '@/lib/settings';
 import { sameOrigin } from '@/lib/request';
 import { getHomepageMenu } from '@/lib/homepage-menu';
-import type { MenuItem } from '@/lib/menu';
+import { menuSelection, type CandleVariant, type MenuItem } from '@/lib/menu';
 import { placeOrder, tooManyOrders, whatsappUrl } from '@/lib/orders';
 import { inr, istToday, normalizePhone, prettyPhone } from '@/lib/utils';
 
@@ -18,7 +18,7 @@ const schema = z.object({
   // only the Google Maps link the checkout builds from the browser's location
   locationUrl: z.string().regex(/^https:\/\/www\.google\.com\/maps\?q=-?\d{1,3}(\.\d+)?,-?\d{1,3}(\.\d+)?$/).optional().or(z.literal('')),
   notes: z.string().trim().max(500).optional(),
-  items: z.array(z.object({ id: z.string().max(80), qty: z.number().int().min(1).max(20), expectedPrice: z.number().finite().min(0) })).min(1).max(30),
+  items: z.array(z.object({ id: z.string().max(80), variantId: z.string().regex(/^[a-z0-9-]{1,80}$/).optional(), expectedColour: z.string().max(60).optional(), qty: z.number().int().min(1).max(20), expectedPrice: z.number().finite().min(0) })).min(1).max(30),
 });
 
 const err = (error: string, status: number, code?: string) => NextResponse.json({ error, code }, { status });
@@ -40,12 +40,15 @@ export async function POST(req: Request) {
     console.error('[quick-orders] Could not load the homepage menu:', error);
     return err('Ordering is temporarily unavailable. Please try again later.', 503);
   }
-  const items: { item: MenuItem; qty: number }[] = [];
-  for (const { id, qty, expectedPrice } of input.items) {
+  const items: { item: MenuItem; selection: MenuItem | CandleVariant; qty: number }[] = [];
+  for (const { id, variantId, expectedColour, qty, expectedPrice } of input.items) {
     const item = menu.get(id);
     if (!item) return err('An item in your cart is no longer available. Refresh the page and remove it.', 409);
-    if (item.offerPrice !== expectedPrice) return err('A price has changed. Refresh the page and review your order.', 409);
-    items.push({ item, qty });
+    const selection = menuSelection(item, variantId);
+    if (!selection) return err('A selected colour is no longer available. Remove it and select a colour again.', 409);
+    if ('colour' in selection && selection.colour !== expectedColour) return err('A selected colour has changed. Refresh the page, then remove and add it again.', 409);
+    if (selection.offerPrice !== expectedPrice) return err('A price has changed. Refresh the page, then remove and add the item again.', 409);
+    items.push({ item, selection, qty });
   }
 
   const settings = await getSettings();
@@ -58,13 +61,13 @@ export async function POST(req: Request) {
   if (await tooManyOrders(phone)) return err('Too many orders in a short time. Please try again later.', 429);
 
   const sum = (f: (l: (typeof items)[number]) => number) => Math.round(items.reduce((s, l) => s + f(l) * l.qty, 0) * 100) / 100;
-  const total = sum((l) => l.item.offerPrice);
-  const originalTotal = sum((l) => l.item.originalPrice);
+  const total = sum((l) => l.selection.offerPrice);
+  const originalTotal = sum((l) => l.selection.originalPrice);
   const notes = [input.notes, input.locationUrl && `Google location: ${input.locationUrl}`].filter(Boolean).join('\n') || null;
 
   const order = await placeOrder({
     userId: null, name: input.name, phone, total, deliveryDate: input.deliveryDate || null, address: input.address, notes,
-    items: items.map(({ item, qty }) => ({ product_id: null, product_name: item.name, category_slug: item.kind, variant: null, qty, price: item.offerPrice })),
+    items: items.map(({ item, selection, qty }) => ({ product_id: null, product_name: item.name, category_slug: item.kind, variant: 'colour' in selection ? selection.colour : null, qty, price: selection.offerPrice })),
     historyNote: 'Quick order placed from website',
   });
   if (!order) return err('Could not save your order.', 500);
@@ -77,7 +80,7 @@ export async function POST(req: Request) {
     whatsappUrl: whatsappUrl(settings.whatsapp_number, [
       'Hi, I have confirmed this order:',
       `Order ID: ${order.order_no}`,
-      `Items:\n${items.map(({ item, qty }) => `- ${item.name} x${qty} — ${inr(item.offerPrice * qty)}\n  Image: ${new URL(encodeURI(item.image), site)}`).join('\n')}`,
+      `Items:\n${items.map(({ item, selection, qty }) => `- ${item.name}${'colour' in selection ? ` (${selection.colour})` : ''} x${qty} — ${inr(selection.offerPrice)} each, ${inr(selection.offerPrice * qty)} total\n  Image: ${new URL(encodeURI(selection.image || item.image), site)}`).join('\n')}`,
       `Original price: ${inr(originalTotal)}`,
       `Total: ${inr(total)}`,
       `Name: ${input.name}`,
