@@ -10,6 +10,7 @@ const NAV: { href: string; label: string; perm: Permission; icon: string }[] = [
   { href: '/admin/orders', label: 'Orders', perm: 'orders', icon: '🧾' },
   { href: '/admin/payments', label: 'Payments', perm: 'payments', icon: '💰' },
   { href: '/admin/products', label: 'Products', perm: 'products', icon: '🎂' },
+  { href: '/admin/homepage', label: 'Homepage grids', perm: 'products', icon: '🖼️' },
   { href: '/admin/categories', label: 'Categories', perm: 'categories', icon: '🗂️' },
   { href: '/admin/customers', label: 'Customers', perm: 'customers', icon: '👥' },
   { href: '/admin/settings', label: 'Settings', perm: 'settings', icon: '⚙️' },

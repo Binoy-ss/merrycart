@@ -2,64 +2,92 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { buildUpiPaymentUrl } from '@/lib/upi';
+import { normalizePhone } from '@/lib/utils';
+import TermsDialog from '@/components/TermsDialog';
+import OrderConfirmation, { type PlacedOrder } from '@/components/OrderConfirmation';
 
 type V = { id: string; label: string; price: number };
 type Props = {
   productId: string;
-  slug: string;
   basePrice: number;
   variants: V[];
   stock: number;
   soldOut: boolean;
-  loggedIn: boolean;
-  defaultAddress: string;
 };
 
 const inr = (n: number) => '₹' + n.toLocaleString('en-IN', { maximumFractionDigits: 2 });
 
-export default function BuyPanel({ productId, slug, basePrice, variants, stock, soldOut, loggedIn, defaultAddress }: Props) {
+export default function BuyPanel({ productId, basePrice, variants, stock, soldOut }: Props) {
   const router = useRouter();
   const [variantId, setVariantId] = useState(variants[0]?.id ?? '');
   const [qty, setQty] = useState(1);
   const [date, setDate] = useState('');
-  const [address, setAddress] = useState(defaultAddress);
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [address, setAddress] = useState('');
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [showTerms, setShowTerms] = useState(false);
+  const [placedOrder, setPlacedOrder] = useState<PlacedOrder | null>(null);
 
   const unit = variants.length ? variants.find((v) => v.id === variantId)?.price ?? basePrice : basePrice;
   const maxQty = Math.max(1, Math.min(stock, 20));
   const today = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
 
-  async function buyNow() {
+  function buyNow() {
     setError('');
-    if (!loggedIn) {
-      router.push(`/login?next=${encodeURIComponent('/product/' + slug)}`);
+    if (!name.trim() || !phone.trim()) {
+      setError('Enter your name and mobile number.');
       return;
     }
+    if (!normalizePhone(phone)) {
+      setError('Enter a valid 10-digit Indian mobile number.');
+      return;
+    }
+    setShowTerms(true);
+  }
+
+  async function placeOrder() {
+    setShowTerms(false);
     setBusy(true);
+    const whatsappTab = window.open('', '_blank');
     try {
       const res = await fetch('/api/orders', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ productId, variantId: variantId || null, qty, deliveryDate: date, address, notes }),
+        body: JSON.stringify({ productId, variantId: variantId || null, qty, name, phone, deliveryDate: date, address, notes }),
       });
       const data = await res.json().catch(() => ({}));
-      if (res.status === 401) {
-        router.push(`/login?next=${encodeURIComponent('/product/' + slug)}`);
-        return;
-      }
       if (res.status === 403 && data.code === 'AGE_REQUIRED') {
+        whatsappTab?.close();
+        setBusy(false);
         router.refresh();
         return;
       }
       if (!res.ok) throw new Error(data.error || 'Could not place your order.');
-      window.location.href = data.whatsappUrl; // opens WhatsApp with the prefilled message
+      const order: PlacedOrder = {
+        orderNo: data.orderNo,
+        total: data.total,
+        whatsappUrl: data.whatsappUrl,
+        paymentUrl: buildUpiPaymentUrl({ amount: data.total, orderNo: data.orderNo }),
+      };
+      setPlacedOrder(order);
+      try {
+        if (whatsappTab) whatsappTab.location.href = order.whatsappUrl;
+        window.location.href = order.paymentUrl;
+      } catch (error) {
+        console.error('Could not open payment or WhatsApp:', error);
+      }
     } catch (e) {
+      whatsappTab?.close();
       setError(e instanceof Error ? e.message : 'Something went wrong. Please try again.');
       setBusy(false);
     }
   }
+
+  if (placedOrder) return <OrderConfirmation order={placedOrder} />;
 
   return (
     <div className="space-y-5">
@@ -94,6 +122,14 @@ export default function BuyPanel({ productId, slug, basePrice, variants, stock, 
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
+          <label className="label" htmlFor="buyer-name">Name *</label>
+          <input id="buyer-name" autoComplete="name" maxLength={80} className="input" value={name} onChange={(e) => setName(e.target.value)} />
+        </div>
+        <div>
+          <label className="label" htmlFor="buyer-phone">Mobile number *</label>
+          <input id="buyer-phone" type="tel" inputMode="tel" autoComplete="tel" maxLength={20} className="input" placeholder="+91 98765 43210" value={phone} onChange={(e) => setPhone(e.target.value)} />
+        </div>
+        <div>
           <label className="label" htmlFor="date">Delivery date (optional)</label>
           <input id="date" type="date" min={today} className="input" value={date} onChange={(e) => setDate(e.target.value)} />
         </div>
@@ -110,11 +146,12 @@ export default function BuyPanel({ productId, slug, basePrice, variants, stock, 
       {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
       <button onClick={buyNow} disabled={busy || soldOut} className="btn btn-primary w-full !py-3.5 text-base">
-        {soldOut ? 'Out of stock' : busy ? 'Opening WhatsApp…' : loggedIn ? 'Buy Now on WhatsApp' : 'Login to Buy Now'}
+        {soldOut ? 'Out of stock' : busy ? 'Opening UPI…' : 'Buy Now & Pay by UPI'}
       </button>
       <p className="text-center text-xs text-stone-500">
-        We save your order and open a WhatsApp chat with the shop to confirm delivery and payment.
+        We save your order, open your UPI app with the amount filled in, and prepare a WhatsApp confirmation.
       </p>
+      {showTerms && <TermsDialog onCancel={() => setShowTerms(false)} onAgree={placeOrder} />}
     </div>
   );
 }

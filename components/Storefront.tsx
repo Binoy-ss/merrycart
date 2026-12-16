@@ -2,20 +2,22 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { MENU, type MenuItem } from '@/lib/menu';
+import type { MenuItem } from '@/lib/menu';
 import { buildUpiPaymentUrl, MERCART_UPI_ID } from '@/lib/upi';
+import { istToday, normalizePhone } from '@/lib/utils';
+import TermsDialog from '@/components/TermsDialog';
+import OrderConfirmation, { type PlacedOrder } from '@/components/OrderConfirmation';
 
-/** Cart = item ids + quantities only. Names, images and prices are always read from lib/menu. */
 type Line = { id: string; qty: number };
 const CART_KEY = 'merry-cart';
 const CART_EVENT = 'merry-cart-update';
 const inr = (v: number) => `₹${v.toLocaleString('en-IN')}`;
-const totalOf = (lines: Line[]) => lines.reduce((s, l) => s + (MENU.get(l.id)?.offerPrice ?? 0) * l.qty, 0);
+const totalOf = (lines: Line[], menu: Map<string, MenuItem>) => lines.reduce((s, l) => s + (menu.get(l.id)?.offerPrice ?? 0) * l.qty, 0);
 
 function readCart(): Line[] {
   try {
     const raw = JSON.parse(localStorage.getItem(CART_KEY) || '[]');
-    return Array.isArray(raw) ? raw.filter((l) => MENU.has(l?.id) && Number.isInteger(l.qty) && l.qty > 0) : [];
+    return Array.isArray(raw) ? raw.filter((l) => typeof l?.id === 'string' && Number.isInteger(l.qty) && l.qty > 0 && l.qty <= 20) : [];
   } catch {
     return [];
   }
@@ -24,16 +26,6 @@ function readCart(): Line[] {
 function writeCart(lines: Line[]) {
   localStorage.setItem(CART_KEY, JSON.stringify(lines));
   window.dispatchEvent(new Event(CART_EVENT));
-}
-
-/** Sends visitors who are not signed in to /login. Resolves to true when logged in. */
-async function ensureLoggedIn() {
-  const ok = await fetch('/api/auth/status', { cache: 'no-store' })
-    .then((r) => r.json())
-    .then((d) => !!d.loggedIn)
-    .catch(() => false);
-  if (!ok) window.location.href = '/login';
-  return ok;
 }
 
 function Modal({ title, onClose, drawer = false, children }: { title: string; onClose: () => void; drawer?: boolean; children: ReactNode }) {
@@ -77,10 +69,12 @@ function Prices({ item, qty = 1 }: { item: MenuItem; qty?: number }) {
 }
 
 /** Delivery details + "Make payment": saves the order, opens WhatsApp and then the UPI app. */
-function Checkout({ lines, onPlaced }: { lines: Line[]; onPlaced?: () => void }) {
+function Checkout({ lines, menu, onPlaced }: { lines: Line[]; menu: Map<string, MenuItem>; onPlaced?: (order: PlacedOrder) => void }) {
   const [form, setForm] = useState({ name: '', phone: '', address: '', deliveryDate: '', notes: '', locationUrl: '' });
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
+  const [showTerms, setShowTerms] = useState(false);
+  const [placedOrder, setPlacedOrder] = useState<PlacedOrder | null>(null);
   const field = (k: keyof typeof form) => ({
     value: form[k],
     onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm((f) => ({ ...f, [k]: e.target.value })),
@@ -99,35 +93,56 @@ function Checkout({ lines, onPlaced }: { lines: Line[]; onPlaced?: () => void })
     );
   }
 
-  async function submit(e: React.FormEvent) {
+  function submit(e: React.FormEvent) {
     e.preventDefault();
+    setStatus('');
     if (!form.name.trim() || !form.phone.trim() || !form.address.trim()) {
       return setStatus('Please enter your name, phone number and delivery address.');
     }
+    if (!normalizePhone(form.phone)) return setStatus('Enter a valid 10-digit Indian mobile number.');
+    if (form.deliveryDate && form.deliveryDate < istToday()) return setStatus('Delivery date cannot be in the past.');
+    setShowTerms(true);
+  }
+
+  async function placeOrder() {
+    setShowTerms(false);
     setBusy(true);
     const tab = window.open('', '_blank'); // opened now so popup blockers allow it
     try {
       const res = await fetch('/api/quick-orders', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ ...form, items: lines }),
+        body: JSON.stringify({ ...form, items: lines.map((line) => ({ ...line, expectedPrice: menu.get(line.id)?.offerPrice })) }),
       });
       const data = await res.json().catch(() => ({}));
-      if (data.code === 'LOGIN_REQUIRED' || data.code === 'AGE_REQUIRED') {
+      if (data.code === 'AGE_REQUIRED') {
         tab?.close();
-        window.location.href = data.code === 'AGE_REQUIRED' ? '/shop?category=wines' : '/login';
+        window.location.href = '/shop?category=wines';
         return;
       }
       if (!res.ok) throw new Error(data.error || 'Could not save your order.');
-      if (tab) tab.location.href = data.whatsappUrl;
-      onPlaced?.();
-      window.location.href = buildUpiPaymentUrl({ amount: data.total, orderNo: data.orderNo });
+      const order: PlacedOrder = {
+        orderNo: data.orderNo,
+        total: data.total,
+        whatsappUrl: data.whatsappUrl,
+        paymentUrl: buildUpiPaymentUrl({ amount: data.total, orderNo: data.orderNo }),
+      };
+      setPlacedOrder(order);
+      onPlaced?.(order);
+      try {
+        if (tab) tab.location.href = order.whatsappUrl;
+        window.location.href = order.paymentUrl;
+      } catch (error) {
+        console.error('Could not open payment or WhatsApp:', error);
+      }
     } catch (caught) {
       tab?.close();
       setStatus(caught instanceof Error ? caught.message : 'Could not start payment.');
       setBusy(false);
     }
   }
+
+  if (placedOrder) return <OrderConfirmation order={placedOrder} />;
 
   return (
     <form onSubmit={submit} className="space-y-4 p-5">
@@ -151,7 +166,7 @@ function Checkout({ lines, onPlaced }: { lines: Line[]; onPlaced?: () => void })
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label className="label" htmlFor="co-date">Delivery date</label>
-          <input id="co-date" type="date" className="input" {...field('deliveryDate')} />
+          <input id="co-date" type="date" min={istToday()} className="input" {...field('deliveryDate')} />
         </div>
         <div>
           <label className="label" htmlFor="co-notes">Cake message or notes</label>
@@ -161,10 +176,11 @@ function Checkout({ lines, onPlaced }: { lines: Line[]; onPlaced?: () => void })
       {status && <p className="text-sm text-stone-700" role="status">{status}</p>}
       <div className="flex items-center justify-between border-t border-stone-200 pt-4">
         <span className="text-sm font-semibold text-stone-600">Order total</span>
-        <span className="text-xl font-extrabold text-wine-800">{inr(totalOf(lines))}</span>
+        <span className="text-xl font-extrabold text-wine-800">{inr(totalOf(lines, menu))}</span>
       </div>
       <button disabled={busy} className="btn btn-primary w-full !py-3.5">{busy ? 'Processing…' : 'Make payment & confirm'}</button>
       <p className="text-center text-xs text-stone-500">UPI: <span className="font-bold text-wine-800">{MERCART_UPI_ID}</span></p>
+      {showTerms && <TermsDialog onCancel={() => setShowTerms(false)} onAgree={placeOrder} />}
     </form>
   );
 }
@@ -177,8 +193,7 @@ export function MenuCard({ item, className, imgClassName, bodyClassName = 'p-3 s
   const [qty, setQty] = useState(1);
   const close = () => setView(null);
 
-  async function addToCart() {
-    if (!(await ensureLoggedIn())) return;
+  function addToCart() {
     const cart = readCart();
     const line = cart.find((l) => l.id === item.id);
     if (line) line.qty = Math.min(20, line.qty + 1);
@@ -187,8 +202,8 @@ export function MenuCard({ item, className, imgClassName, bodyClassName = 'p-3 s
     close();
   }
 
-  async function buyNow() {
-    if (await ensureLoggedIn()) setView('buy');
+  function buyNow() {
+    setView('buy');
   }
 
   return (
@@ -238,7 +253,7 @@ export function MenuCard({ item, className, imgClassName, bodyClassName = 'p-3 s
               </div>
             </div>
           </div>
-          <Checkout lines={[{ id: item.id, qty }]} />
+          <Checkout lines={[{ id: item.id, qty }]} menu={new Map([[item.id, item]])} />
         </Modal>
       )}
     </article>
@@ -246,10 +261,13 @@ export function MenuCard({ item, className, imgClassName, bodyClassName = 'p-3 s
 }
 
 /** Header cart icon + cart drawer with checkout. */
-export function CartButton() {
+export function CartButton({ items, menuAvailable }: { items: MenuItem[]; menuAvailable: boolean }) {
   const [open, setOpen] = useState(false);
   const [checkout, setCheckout] = useState(false);
+  const [placedOrder, setPlacedOrder] = useState<PlacedOrder | null>(null);
   const [cart, setCart] = useState<Line[]>([]);
+  const menu = new Map(items.map((item) => [item.id, item]));
+  const hasUnavailableItems = cart.some((line) => !menu.has(line.id));
   const count = cart.reduce((s, l) => s + l.qty, 0);
 
   useEffect(() => {
@@ -263,8 +281,8 @@ export function CartButton() {
     };
   }, []);
 
-  async function startCheckout() {
-    if (await ensureLoggedIn()) setCheckout(true);
+  function startCheckout() {
+    setCheckout(true);
   }
 
   return (
@@ -279,21 +297,25 @@ export function CartButton() {
       </button>
 
       {open && (
-        <Modal title="Your cart" drawer onClose={() => setOpen(false)}>
-          {cart.length === 0 ? (
+        <Modal title="Your cart" drawer onClose={() => { setOpen(false); setCheckout(false); setPlacedOrder(null); }}>
+          {placedOrder ? (
+            <OrderConfirmation order={placedOrder} />
+          ) : !menuAvailable ? (
+            <p role="status" className="p-8 text-center text-sm text-stone-500">The menu is temporarily unavailable. Please try again later.</p>
+          ) : cart.length === 0 ? (
             <p className="p-8 text-center text-sm text-stone-500">Your cart is empty.</p>
           ) : (
             <>
               <div className="p-4">
                 {cart.map((line) => {
-                  const item = MENU.get(line.id)!;
+                  const item = menu.get(line.id);
                   return (
                     <article key={line.id} className="mb-3 grid grid-cols-[72px_1fr_auto] gap-3 rounded-lg border border-stone-200 p-3">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={item.image} alt="" className="h-20 w-[72px] rounded-md object-cover" />
+                      {item ? <img src={item.image} alt="" className="h-20 w-[72px] rounded-md object-cover" /> : <div className="h-20 w-[72px] rounded-md bg-stone-100" />}
                       <div>
-                        <p className="text-sm font-bold text-wine-900">{item.name}{line.qty > 1 ? ` × ${line.qty}` : ''}</p>
-                        <p className="mt-1 font-extrabold text-wine-700">{inr(item.offerPrice * line.qty)}</p>
+                        <p className="text-sm font-bold text-wine-900">{item?.name ?? 'Item no longer available'}{line.qty > 1 ? ` × ${line.qty}` : ''}</p>
+                        {item && <p className="mt-1 font-extrabold text-wine-700">{inr(item.offerPrice * line.qty)}</p>}
                       </div>
                       <button type="button" onClick={() => writeCart(cart.filter((l) => l.id !== line.id))} className="h-8 text-xs font-bold text-red-600">Remove</button>
                     </article>
@@ -303,13 +325,14 @@ export function CartButton() {
                   <>
                     <div className="mt-5 flex items-center justify-between border-t border-stone-200 pt-4">
                       <span className="font-bold text-stone-700">Cart total</span>
-                      <span className="text-xl font-extrabold text-wine-800">{inr(totalOf(cart))}</span>
+                      <span className="text-xl font-extrabold text-wine-800">{inr(totalOf(cart, menu))}</span>
                     </div>
-                    <button type="button" onClick={startCheckout} className="btn btn-primary mt-4 w-full">Checkout</button>
+                    {hasUnavailableItems && <p role="status" className="mt-2 text-sm text-red-700">Remove unavailable items before checkout.</p>}
+                    <button type="button" disabled={hasUnavailableItems} onClick={startCheckout} className="btn btn-primary mt-4 w-full">Checkout</button>
                   </>
                 )}
               </div>
-              {checkout && <Checkout lines={cart} onPlaced={() => writeCart([])} />}
+              {checkout && !hasUnavailableItems && <Checkout lines={cart} menu={menu} onPlaced={(order) => { setPlacedOrder(order); writeCart([]); }} />}
             </>
           )}
         </Modal>

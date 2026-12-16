@@ -1,56 +1,25 @@
 # Owner guide
 
-Open your dashboard at **yourwebsite.com/admin** and sign in with the admin username and password configured for the site. It works well on a phone.
+## Current access
 
-## Add a product
+Customers do not need to sign in; `/login` and `/my-orders` redirect to the shop. The password-protected dashboard is at `/admin/login` once Supabase and the admin credentials are configured. Existing Supabase records are preserved.
 
-1. **Products → + Add product**.
-2. Fill in name, category, description, price. Add a **discount price** if it is on offer.
-3. **Stock qty**: how many you can supply. At 0 the product shows "Out of stock".
-4. **Variants** (optional): tap *+ Add variant* for sizes or options, e.g. `500 g` ₹450 and `1 kg` ₹850, or candle scents. Each option has its own price.
-5. **Tags**: type words separated by commas, e.g. `Eggless, Gift`.
-6. **Photos**: tap *Add photo* (you can pick several). Photos are shrunk automatically. Drag them, or use the arrows, to reorder. **The first photo is the main one.**
-7. Tick **Featured** to show it on the home page.
-8. **Visibility**: *Active* = shown, *Hidden* = not shown, *Out of stock* = shown but cannot be ordered.
-9. **Create product**. It is on the website straight away.
+Customers can still place guest orders from the storefront. Checkout collects their name, phone number, address, and delivery details. The order is saved in Supabase, the UPI app opens with the order amount, and a WhatsApp confirmation is prepared in a separate tab. Verify payment in your bank/UPI account before treating an order as paid; opening the UPI app does not confirm payment.
 
-To change several products at once, tick them in the Products list and use **Bulk action** (hide, change category, set a price, or change prices by a percentage).
+## Viewing orders
 
-## When an order arrives
+Use **Orders** in the admin dashboard, or view orders in the Supabase dashboard:
 
-1. The customer taps Buy Now and the chat opens in your WhatsApp with their order details. The order is already saved as **Pending** in **Orders**.
-2. Chat with the customer on WhatsApp to confirm delivery date, address and payment.
-3. Open the order and use **Update status**: Pending → Confirmed → Preparing → Out for delivery → Delivered (or Cancelled). You can add a note each time. Stock is deducted when you move past Pending.
-4. The **💬 Open WhatsApp chat** button on the order opens a chat with that customer.
-5. **🖨 Print slip** gives a printable order slip.
+1. Open **Table Editor → `orders`** to view order number, customer details, total, status, and delivery information.
+2. Open **Table Editor → `order_items`** to view the products in an order.
+3. Use the order number to match related rows.
 
-Use the filters on the Orders page (date, status, payment, category, search by order number, name or phone). **Export CSV / Excel** downloads exactly what you filtered.
+New guest orders have no linked user account (`user_id` is `NULL`). Existing customer and order records are not deleted or changed by disabling login.
 
-## Record a payment
+## Store management
 
-Payments happen over WhatsApp, by UPI/bank transfer, or on delivery, so you record them yourself:
+Use the admin dashboard to manage the Supabase catalogue, stock, order status and payments. Do not expose the Supabase secret/service-role key in the browser or share it with customers.
 
-- **Fully paid?** Open the order → **✓ Mark full payment received** (choose UPI / cash / bank transfer / card).
-- **Part payment, refund, reference number, or a screenshot?** Use the **Payment** form on the same page: method, status, amount paid, UPI/transaction reference, date, notes, and upload the payment screenshot (kept private, only you and staff can see it).
+Use **Homepage grids** in the dashboard to add, edit or remove homepage cards, including their images, descriptions and prices. Mark a combo containing wine so the wine setting and age check apply. These cards are separate from **Products** in the shop catalogue. The existing homepage menu remains visible until the first change is saved; after that, its entries are stored in Supabase settings. Checkout rechecks prices and availability on the server and asks customers to refresh if a price has changed. The WhatsApp number is fixed to +91 97460 42397 in `lib/settings.ts`.
 
-**Payments** (sidebar) shows total received, pending and refunded for any date range and can be exported.
-
-## Daily checks (Dashboard)
-
-- Today's orders and Pending orders: anything waiting for you.
-- Payments pending: money still to collect.
-- Low stock: products running out.
-- The chart shows the last 7 or 30 days.
-
-## Settings you control
-
-- **Shop details**: name, logo, WhatsApp number, phone, address, hours, map.
-- **Home page**: headline, festive offer text, banner image.
-- **Wines**: *Sell wines on the website* switches the whole Wines category off or on. *Age confirmation* asks visitors for their date of birth (23+) before wines are shown. **Please confirm your licence rules with the Excise Department. Alcohol sale and delivery in Kerala are strictly regulated.**
-- **Team access**: add a staff member's mobile number as *Staff*. Staff can handle orders, payments on orders and see customers, but cannot change products, settings, categories or payment reports. Remove anyone any time.
-
-## Tips
-
-- Hide products you can't supply instead of deleting them. You can bring them back later.
-- Before Christmas, create a "Gift hampers" category and feature your best sellers.
-- Never share your admin password with anyone.
+Wine age confirmation remains active when enabled in the shop settings. Confirm applicable licensing requirements with the Excise Department.

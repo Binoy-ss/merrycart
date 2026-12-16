@@ -14,7 +14,7 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------
--- Users (customers are auto-registered on first successful OTP)
+-- Users (admin accounts and existing customer records)
 -- Admin access is decided by admin_allowlist, not by this table.
 -- ---------------------------------------------------------------------
 create table if not exists users (
@@ -155,24 +155,6 @@ create table if not exists settings (
 );
 
 -- ---------------------------------------------------------------------
--- OTP codes. Only a salted HMAC hash is stored, never the code itself.
--- The same table is the send-log used for rate limiting.
--- ---------------------------------------------------------------------
-create table if not exists otp_codes (
-  id          uuid primary key default gen_random_uuid(),
-  phone       text not null,
-  purpose     text not null default 'customer' check (purpose in ('customer','admin')),
-  code_hash   text not null,
-  ip          text,
-  attempts    int not null default 0,
-  consumed    boolean not null default false,
-  expires_at  timestamptz not null,
-  created_at  timestamptz not null default now()
-);
-create index if not exists otp_phone_idx on otp_codes(phone, created_at desc);
-create index if not exists otp_ip_idx on otp_codes(ip, created_at desc);
-
--- ---------------------------------------------------------------------
 -- updated_at triggers
 -- ---------------------------------------------------------------------
 drop trigger if exists products_updated on products;
@@ -190,7 +172,7 @@ create trigger payments_updated before update on payments
 -- The Next.js server talks to the database with the service-role key
 -- (which bypasses RLS) and enforces roles itself. RLS is switched on for
 -- EVERY table so the public anon key can never read private data
--- (customers, orders, payments, OTP hashes, admin phone numbers).
+-- (customers, orders, payments, admin phone numbers).
 -- Only the public storefront catalogue is readable with the anon key.
 -- ---------------------------------------------------------------------
 alter table users                 enable row level security;
@@ -204,7 +186,6 @@ alter table order_items           enable row level security;
 alter table payments              enable row level security;
 alter table order_status_history  enable row level security;
 alter table settings              enable row level security;
-alter table otp_codes             enable row level security;
 
 drop policy if exists "public read categories" on categories;
 create policy "public read categories" on categories for select using (is_active);

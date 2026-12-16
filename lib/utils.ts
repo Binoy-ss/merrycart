@@ -1,7 +1,3 @@
-export function cn(...parts: (string | false | null | undefined)[]) {
-  return parts.filter(Boolean).join(' ');
-}
-
 export function inr(n: number | string | null | undefined) {
   const v = Number(n ?? 0);
   return '₹' + v.toLocaleString('en-IN', { maximumFractionDigits: 2 });
@@ -84,12 +80,6 @@ export function formatDate(iso: string | null | undefined) {
   if (!iso) return '—';
   const d = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(iso + 'T00:00:00+05:30') : new Date(iso);
   return d.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' });
-}
-
-/** Only allow same-site relative redirects. */
-export function safeNext(next: string | null | undefined, fallback = '/') {
-  if (!next || !next.startsWith('/') || next.startsWith('//') || next.includes('\\')) return fallback;
-  return next;
 }
 
 export function first<T>(v: T | T[] | null | undefined): T | null {

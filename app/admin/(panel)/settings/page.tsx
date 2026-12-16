@@ -27,9 +27,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: { s
           <div><label className="label" htmlFor="shop_name">Shop name</label><input id="shop_name" name="shop_name" required className="input" defaultValue={s.shop_name} /></div>
           <div><label className="label" htmlFor="tagline">Tagline</label><input id="tagline" name="tagline" className="input" defaultValue={s.tagline} /></div>
           <div>
-            <label className="label" htmlFor="whatsapp_number">WhatsApp number (with country code)</label>
-            <input id="whatsapp_number" name="whatsapp_number" inputMode="numeric" className="input" placeholder="919876543210" defaultValue={s.whatsapp_number} />
-            <p className="mt-1 text-xs text-stone-500">Customers&apos; Buy Now opens a chat with this number.</p>
+            <p className="label">WhatsApp number</p>
+            <p className="text-sm text-stone-700">{s.whatsapp_number}</p>
+            <p className="mt-1 text-xs text-stone-500">This number is configured in the website code.</p>
           </div>
           <div><label className="label" htmlFor="phone">Phone shown on website</label><input id="phone" name="phone" className="input" defaultValue={s.phone} /></div>
           <div className="sm:col-span-2"><label className="label" htmlFor="address">Address</label><textarea id="address" name="address" rows={2} className="input" defaultValue={s.address} /></div>
@@ -46,8 +46,6 @@ export default async function SettingsPage({ searchParams }: { searchParams: { s
           <h2 className="text-xl">Home page</h2>
           <div><label className="label" htmlFor="hero_title">Hero headline</label><input id="hero_title" name="hero_title" className="input" defaultValue={s.hero_title} /></div>
           <div><label className="label" htmlFor="hero_subtitle">Hero sub-text</label><textarea id="hero_subtitle" name="hero_subtitle" rows={2} className="input" defaultValue={s.hero_subtitle} /></div>
-          <div><label className="label" htmlFor="offer_title">Offers section title</label><input id="offer_title" name="offer_title" className="input" defaultValue={s.offer_title} /></div>
-          <div><label className="label" htmlFor="offer_text">Offers text</label><textarea id="offer_text" name="offer_text" rows={2} className="input" defaultValue={s.offer_text} /></div>
           <ImageManager name="banners" initial={s.banners} max={5} folder="branding" label="Banner images (first one is used in the hero)" />
         </section>
 
@@ -73,7 +71,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: { s
 
       <section className="card p-5">
         <h2 className="text-xl">Team access</h2>
-        <p className="mt-1 text-sm text-stone-500">Only these mobile numbers can sign in to the dashboard. <strong>Owner</strong> = full access. <strong>Staff</strong> = orders, payments on orders and customers only.</p>
+        <p className="mt-1 text-sm text-stone-500">The configured admin username must be listed here. <strong>Owner</strong> = full access. <strong>Staff</strong> = orders, payments on orders and customers only.</p>
         <ul className="mt-4 divide-y divide-stone-100">
           {(team ?? []).map((t: any) => (
             <li key={t.phone} className="flex items-center justify-between gap-3 py-2.5 text-sm">

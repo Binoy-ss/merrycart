@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { db } from '@/lib/supabase/admin';
-import { getSession, isAgeVerified } from '@/lib/session';
+import { isAgeVerified } from '@/lib/session';
 import { getSettings } from '@/lib/settings';
 import { sameOrigin } from '@/lib/request';
-import { MENU } from '@/lib/menu';
+import { getHomepageMenu } from '@/lib/homepage-menu';
+import type { MenuItem } from '@/lib/menu';
 import { placeOrder, tooManyOrders, whatsappUrl } from '@/lib/orders';
 import { inr, istToday, normalizePhone, prettyPhone } from '@/lib/utils';
 
@@ -18,16 +18,13 @@ const schema = z.object({
   // only the Google Maps link the checkout builds from the browser's location
   locationUrl: z.string().regex(/^https:\/\/www\.google\.com\/maps\?q=-?\d{1,3}(\.\d+)?,-?\d{1,3}(\.\d+)?$/).optional().or(z.literal('')),
   notes: z.string().trim().max(500).optional(),
-  items: z.array(z.object({ id: z.string().max(80), qty: z.number().int().min(1).max(20) })).min(1).max(30),
+  items: z.array(z.object({ id: z.string().max(80), qty: z.number().int().min(1).max(20), expectedPrice: z.number().finite().min(0) })).min(1).max(30),
 });
 
 const err = (error: string, status: number, code?: string) => NextResponse.json({ error, code }, { status });
 
-/** Orders for the home-page menu. Prices always come from lib/menu, never from the browser. */
 export async function POST(req: Request) {
   if (!sameOrigin(req)) return err('Forbidden', 403);
-  const session = await getSession();
-  if (!session) return err('Please log in to place an order.', 401, 'LOGIN_REQUIRED');
 
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return err('Please check your order details.', 400);
@@ -36,9 +33,20 @@ export async function POST(req: Request) {
   if (!phone) return err('Enter a valid 10-digit Indian mobile number.', 400);
   if (input.deliveryDate && input.deliveryDate < istToday()) return err('Delivery date cannot be in the past.', 400);
 
-  const lines = input.items.map(({ id, qty }) => ({ item: MENU.get(id), qty }));
-  if (lines.some((l) => !l.item)) return err('An item in your cart is no longer available. Please remove it and try again.', 400);
-  const items = lines as { item: NonNullable<(typeof lines)[number]['item']>; qty: number }[];
+  let menu;
+  try {
+    menu = new Map((await getHomepageMenu()).map((item) => [item.id, item]));
+  } catch (error) {
+    console.error('[quick-orders] Could not load the homepage menu:', error);
+    return err('Ordering is temporarily unavailable. Please try again later.', 503);
+  }
+  const items: { item: MenuItem; qty: number }[] = [];
+  for (const { id, qty, expectedPrice } of input.items) {
+    const item = menu.get(id);
+    if (!item) return err('An item in your cart is no longer available. Refresh the page and remove it.', 409);
+    if (item.offerPrice !== expectedPrice) return err('A price has changed. Refresh the page and review your order.', 409);
+    items.push({ item, qty });
+  }
 
   const settings = await getSettings();
   if (!settings.whatsapp_number) return err('Ordering is temporarily unavailable. Please contact the shop directly.', 503);
@@ -47,9 +55,7 @@ export async function POST(req: Request) {
     if (settings.age_gate_enabled && !isAgeVerified()) return err('Please confirm your age to order wine.', 403, 'AGE_REQUIRED');
   }
 
-  const { data: user } = await db().from('users').select('id').eq('id', session.uid).maybeSingle();
-  if (!user) return err('Please log in again.', 401, 'LOGIN_REQUIRED');
-  if (await tooManyOrders(user.id)) return err('Too many orders in a short time. Please try again later.', 429);
+  if (await tooManyOrders(phone)) return err('Too many orders in a short time. Please try again later.', 429);
 
   const sum = (f: (l: (typeof items)[number]) => number) => Math.round(items.reduce((s, l) => s + f(l) * l.qty, 0) * 100) / 100;
   const total = sum((l) => l.item.offerPrice);
@@ -57,7 +63,7 @@ export async function POST(req: Request) {
   const notes = [input.notes, input.locationUrl && `Google location: ${input.locationUrl}`].filter(Boolean).join('\n') || null;
 
   const order = await placeOrder({
-    userId: user.id, name: input.name, phone, total, deliveryDate: input.deliveryDate || null, address: input.address, notes,
+    userId: null, name: input.name, phone, total, deliveryDate: input.deliveryDate || null, address: input.address, notes,
     items: items.map(({ item, qty }) => ({ product_id: null, product_name: item.name, category_slug: item.kind, variant: null, qty, price: item.offerPrice })),
     historyNote: 'Quick order placed from website',
   });

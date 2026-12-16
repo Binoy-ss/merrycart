@@ -5,7 +5,7 @@ import { db } from '@/lib/supabase/admin';
 import {
   METHOD_LABEL, ORDER_STATUSES, PAY_COLOR, PAY_LABEL, PAY_METHODS, PAY_STATUSES, STATUS_COLOR, STATUS_LABEL,
 } from '@/lib/orders';
-import { first, formatDate, formatDateTime, inr, phoneDigits } from '@/lib/utils';
+import { first, formatDateTime, inr, phoneDigits } from '@/lib/utils';
 import Flash from '@/components/admin/Flash';
 import { markPaymentReceived, savePayment, updateOrderDetails, updateOrderStatus } from '../actions';
 

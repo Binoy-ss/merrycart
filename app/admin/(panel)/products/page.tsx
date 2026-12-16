@@ -38,7 +38,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: { q
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-3xl">Products</h1>
-          <p className="text-sm text-stone-500">Changes appear on the website straight away.</p>
+          <p className="text-sm text-stone-500">Changes update the shop catalogue. Edit homepage items under <Link href="/admin/homepage" className="text-wine-700 underline">Homepage grids</Link>.</p>
         </div>
         <Link href="/admin/products/new" className="btn btn-primary">+ Add product</Link>
       </div>

@@ -83,7 +83,7 @@ export default function ProductForm({ action, categories, product }: Props) {
           <input id="tags" name="tags" className="input" placeholder="Eggless, Vegan, Gift, 750ml" defaultValue={product?.tags.join(', ')} />
         </div>
         <label className="flex items-end gap-2 pb-2 text-sm font-medium">
-          <input type="checkbox" name="featured" className="h-4 w-4 accent-wine-700" defaultChecked={product?.featured} /> Featured on home page
+          <input type="checkbox" name="featured" className="h-4 w-4 accent-wine-700" defaultChecked={product?.featured} /> Mark as featured
         </label>
       </div>
 

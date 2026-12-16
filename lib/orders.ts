@@ -106,10 +106,10 @@ export function itemsSummary(items: any[] | null | undefined) {
   return (items ?? []).map((i) => `${i.product_name}${i.variant ? ` (${i.variant})` : ''} x${i.qty}`).join('; ');
 }
 
-/** Simple abuse guard shared by the order routes: max 15 orders per user per hour. */
-export async function tooManyOrders(userId: string) {
+/** Simple abuse guard shared by the order routes: max 15 orders per phone per hour. */
+export async function tooManyOrders(phone: string) {
   const hourAgo = new Date(Date.now() - 3600_000).toISOString();
-  const { count } = await db().from('orders').select('id', { count: 'exact', head: true }).eq('user_id', userId).gte('created_at', hourAgo);
+  const { count } = await db().from('orders').select('id', { count: 'exact', head: true }).eq('customer_phone', phone).gte('created_at', hourAgo);
   return (count ?? 0) >= 15;
 }
 
@@ -117,7 +117,7 @@ export type NewOrderItem = { product_id: string | null; product_name: string; ca
 
 /** Creates a pending order with its items, payment row and history entry. Rolls back on failure. */
 export async function placeOrder(o: {
-  userId: string; name: string; phone: string; total: number; deliveryDate: string | null;
+  userId: string | null; name: string; phone: string; total: number; deliveryDate: string | null;
   address: string | null; notes: string | null; items: NewOrderItem[]; historyNote: string;
 }): Promise<{ id: string; order_no: string } | null> {
   const supabase = db();

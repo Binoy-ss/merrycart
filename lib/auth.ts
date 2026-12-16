@@ -13,13 +13,9 @@ export async function getCurrentUser(): Promise<AppUser | null> {
 
 export type AdminContext = { user: AppUser; role: Role };
 
-/**
- * Admin = OTP-verified or password-authenticated session whose phone is still on the admin allowlist.
- * The allowlist is re-checked on every request; unverified customer sessions are never admins.
- */
 export async function getAdmin(): Promise<AdminContext | null> {
   const s = await getSession();
-  if (!s || (!s.verified && !s.adminPassword)) return null;
+  if (!s?.adminPassword) return null;
   const user = await getCurrentUser();
   if (!user) return null;
   const { data } = await db().from('admin_allowlist').select('role').eq('phone', user.phone).maybeSingle();
@@ -27,7 +23,6 @@ export async function getAdmin(): Promise<AdminContext | null> {
   return { user, role: data.role as Role };
 }
 
-/** For pages and server actions. Redirects when not allowed. */
 export async function requireAdmin(perm: Permission = 'dashboard'): Promise<AdminContext> {
   const admin = await getAdmin();
   if (!admin) redirect('/admin/login');

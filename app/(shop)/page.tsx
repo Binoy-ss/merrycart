@@ -1,14 +1,14 @@
 import Link from 'next/link';
 import { getSettings } from '@/lib/settings';
-import { CAKES, CANDLES, COMBOS, WINES } from '@/lib/menu';
+import { getHomepageMenuForDisplay } from '@/lib/homepage-menu';
 import { MenuCard } from '@/components/Storefront';
 
 export const dynamic = 'force-dynamic';
 
 const STEPS = [
   { icon: '🛍️', title: 'Pick your treat', text: 'Browse cakes, candles and wines.' },
-  { icon: '📱', title: 'Enter your details', text: 'Quick sign-up with your name and mobile number.' },
-  { icon: '💬', title: 'Tap Buy Now', text: 'Your order opens in WhatsApp, ready to send.' },
+  { icon: '📱', title: 'Enter your details', text: 'Checkout as a guest with your name and mobile number.' },
+  { icon: '💬', title: 'Pay and confirm', text: 'Your UPI app opens for payment and WhatsApp opens with your order details.' },
   { icon: '🚚', title: 'We confirm & deliver', text: 'Pay by UPI, bank transfer or on delivery.' },
 ];
 
@@ -34,32 +34,41 @@ function Price({ original, offer, dark = false }: { original: number; offer: num
 }
 
 export default async function HomePage() {
-  const s = await getSettings();
-  const combos = COMBOS.filter((c) => s.wine_enabled || c.kind !== 'wines');
+  const [s, menu] = await Promise.all([getSettings(), getHomepageMenuForDisplay()]);
+  const combos = (menu ?? []).filter((c) => c.section === 'combos' && (s.wine_enabled || c.kind !== 'wines'));
+  const cakes = (menu ?? []).filter((c) => c.section === 'cakes');
+  const candles = (menu ?? []).filter((c) => c.section === 'candles');
+  const wines = (menu ?? []).filter((c) => c.section === 'wines');
 
   return (
     <>
       {/* Cover */}
       <section className="relative overflow-hidden border-b border-stone-200 bg-wine-950">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/Assets/poster.png" alt="Merry Cart festive cakes and gifts" className="h-[520px] w-full object-cover object-center sm:h-[640px] lg:h-[720px]" />
-        <div className="absolute inset-x-0 bottom-0 flex justify-center pb-5 sm:pb-8">
+        <picture>
+          <source media="(max-width: 639px)" srcSet="/Assets/mobilecoveimage.jpg" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/Assets/poster.png" alt="Merry Cart festive cakes and gifts" className="h-auto w-full object-cover object-center sm:h-[640px] lg:h-[720px]" />
+        </picture>
+        <div className="flex justify-center py-4 sm:absolute sm:inset-x-0 sm:bottom-0 sm:py-0 sm:pb-8">
           <Link href="#combos" className="btn btn-gold shadow-lg">Explore combo offers</Link>
         </div>
       </section>
 
       {/* Delivery banner */}
-      <div className="delivery-banner" role="region" aria-label="Delivery schedule">
+      <div className="delivery-banner" role="region" aria-label="Delivery information">
         <div className="delivery-banner-track">
           {[0, 1, 2, 3].map((i) => (
             <span key={i} className="delivery-banner-text">
               The delivery is starting from 20th December to 26th December
+              <span className="delivery-banner-dot" aria-hidden="true">•</span>
+              A delivery charge of ₹15 will be applicable to every order.
               <span className="delivery-banner-dot" aria-hidden="true">•</span>
             </span>
           ))}
         </div>
       </div>
 
+      {menu ? <>
       <section id="combos" className="border-b border-gold-200 bg-gold-50 py-16 sm:py-20">
         <div className="container-page">
           <Heading kicker="Better together" title="Our combo offers" />
@@ -78,10 +87,10 @@ export default async function HomePage() {
       <section id="cakes" className="container-page scroll-mt-28 py-16 sm:py-20">
         <Heading as="h1" kicker="Fresh from the bakery" title="Cakes for every celebration" />
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
-          {CAKES.map((c, i) => (
+          {cakes.map((c) => (
             <MenuCard key={c.id} item={c} compact className={CARD} imgClassName={`aspect-[4/3] ${IMG}`}>
               <h2 className="text-sm font-bold sm:text-base">{c.name}</h2>
-              <p className="mt-1 text-xs text-stone-500">Celebration collection {i + 1}</p>
+              <p className="mt-1 text-xs text-stone-500">{c.description}</p>
               <Price original={c.originalPrice} offer={c.offerPrice} />
             </MenuCard>
           ))}
@@ -92,9 +101,10 @@ export default async function HomePage() {
         <div className="container-page">
           <Heading kicker="Light up the moment" title="Handpicked candles" />
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5">
-            {CANDLES.map((c) => (
+            {candles.map((c) => (
               <MenuCard key={c.id} item={c} compact className="group overflow-hidden rounded-lg bg-cream-50 ring-1 ring-stone-200" imgClassName={`aspect-square ${IMG}`}>
                 <h3 className="text-sm font-bold sm:text-base">{c.name}</h3>
+                <p className="mt-1 text-xs text-stone-500">{c.description}</p>
                 <Price original={c.originalPrice} offer={c.offerPrice} />
               </MenuCard>
             ))}
@@ -106,26 +116,18 @@ export default async function HomePage() {
         <section className="container-page py-16 sm:py-20">
           <Heading kicker="For special toasts" title="Wine selection" />
           <div className="grid gap-4 sm:grid-cols-3">
-            {WINES.map((w) => (
+            {wines.map((w) => (
               <MenuCard key={w.id} item={w} className="overflow-hidden rounded-lg bg-wine-950 text-white ring-1 ring-wine-800" imgClassName="aspect-[4/3] w-full object-cover opacity-90" bodyClassName="p-5">
                 <h3 className="text-lg font-bold !text-white">{w.name}</h3>
-                <p className="mt-1 text-sm text-wine-100">Available in selected sizes</p>
+                <p className="mt-1 text-sm text-wine-100">{w.description}</p>
                 <Price original={w.originalPrice} offer={w.offerPrice} dark />
               </MenuCard>
             ))}
           </div>
         </section>
       )}
-
-      {(s.offer_title || s.offer_text) && (
-        <section className="container-page mt-16">
-          <div className="overflow-hidden rounded-3xl bg-gradient-to-r from-gold-200 via-gold-100 to-cream-100 p-8 text-center ring-1 ring-gold-300 sm:p-12">
-            <p className="text-3xl" aria-hidden>🎄✨</p>
-            <h2 className="mt-2 text-3xl">{s.offer_title}</h2>
-            {s.offer_text && <p className="mx-auto mt-3 max-w-2xl text-stone-700">{s.offer_text}</p>}
-            <Link href="/shop" className="btn btn-primary mt-6">Order your festive treats</Link>
-          </div>
-        </section>
+      </> : (
+        <p id="combos" role="status" className="container-page py-12 text-center text-stone-700">The menu is temporarily unavailable. Please try again later.</p>
       )}
 
       <section className="container-page mt-16">

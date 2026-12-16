@@ -6,7 +6,7 @@ export const DEFAULT_SETTINGS: Settings = {
   shop_name: 'Merry Cart',
   tagline: 'Cakes, candles & wines for every celebration',
   logo_url: '',
-  whatsapp_number: '',
+  whatsapp_number: '919746042397',
   phone: '',
   address: '',
   working_hours: '',
@@ -21,12 +21,6 @@ export const DEFAULT_SETTINGS: Settings = {
   low_stock_threshold: 5,
 };
 
-export function whatsappDigits(raw: string | undefined | null) {
-  let d = (raw || '').replace(/\D/g, '');
-  if (d.length === 10) d = '91' + d;
-  return d;
-}
-
 /** Settings from the dashboard, falling back to defaults / env. Cached per request. */
 export const getSettings = cache(async (): Promise<Settings> => {
   const merged: Settings = { ...DEFAULT_SETTINGS };
@@ -39,7 +33,8 @@ export const getSettings = cache(async (): Promise<Settings> => {
     console.error('[settings] could not load settings', e);
   }
   if (!Array.isArray(merged.banners)) merged.banners = [];
-  merged.whatsapp_number = whatsappDigits(merged.whatsapp_number || process.env.SHOP_WHATSAPP_NUMBER);
+  // Use the shop's requested number even when an older database setting exists.
+  merged.whatsapp_number = DEFAULT_SETTINGS.whatsapp_number;
   merged.low_stock_threshold = Number(merged.low_stock_threshold) || 5;
   return merged;
 });

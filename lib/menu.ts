@@ -1,12 +1,9 @@
 import { slugify } from '@/lib/utils';
 
-/**
- * The home-page menu. Single source of truth for these prices: the browser only sends
- * item ids + quantities and /api/quick-orders looks the prices up here.
- */
 export type MenuKind = 'combos' | 'cakes' | 'candles' | 'wines';
 export type MenuItem = {
   id: string;
+  section: MenuKind;
   kind: MenuKind;
   name: string;
   description: string;
@@ -15,16 +12,16 @@ export type MenuItem = {
   offerPrice: number;
 };
 
-const CAKE_IMG = '/Assets/Cakes/WhatsApp Image 2026-12-12 at 12.39.58 AM.jpeg';
+const CAKE_IMG = '/Assets/Cakes/cake1.jpg';
 const candleImg = (n: number) => `/Assets/Candels/WhatsApp Image 2026-12-12 at 8.28.20 AM${['', ' (1)', ' (2)'][n]}.jpeg`;
 
-const item = (kind: MenuKind, name: string, description: string, image: string, originalPrice: number, offerPrice: number): MenuItem =>
-  ({ id: slugify(name), kind, name, description, image, originalPrice, offerPrice });
+const item = (kind: MenuKind, name: string, description: string, image: string, originalPrice: number, offerPrice: number, section: MenuKind = kind): MenuItem =>
+  ({ id: slugify(name), section, kind, name, description, image, originalPrice, offerPrice });
 
 export const COMBOS = [
   item('combos', 'Cake & Candle Celebration', 'A celebration cake with a scented candle', CAKE_IMG, 1499, 1199),
   item('combos', 'Festive Glow Combo', 'Three holiday candles with a festive gift bag', candleImg(2), 1299, 999),
-  item('wines', 'Wine & Celebration Box', 'A wine selection paired with a candle and gift', '/Assets/poster.png', 2499, 1999),
+  item('wines', 'Wine & Celebration Box', 'A wine selection paired with a candle and gift', '/Assets/poster.png', 2499, 1999, 'combos'),
 ];
 
 export const CAKES = [
@@ -42,4 +39,4 @@ export const WINES = [
   ['Sparkling Wine', 2199, 1799],
 ].map(([name, orig, offer], i) => item('wines', name as string, 'A selected wine in available sizes, suitable for celebrations and special dinners.', candleImg(i), orig as number, offer as number));
 
-export const MENU = new Map([...COMBOS, ...CAKES, ...CANDLES, ...WINES].map((m) => [m.id, m]));
+export const DEFAULT_MENU = [...COMBOS, ...CAKES, ...CANDLES, ...WINES];

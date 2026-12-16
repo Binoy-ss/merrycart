@@ -1,15 +1,16 @@
 # Setup & deployment guide
 
-Allow about 45 minutes the first time. You need: a computer with Node.js 18.18+ (or 20), a free Supabase account, a Vercel account, and the owner's mobile number.
+Allow about 45 minutes the first time. You need: a computer with Node.js 22, a free Supabase account, a Vercel account, and the owner's mobile number.
 
 ## 1. Create the database (Supabase)
 
 1. Sign up at supabase.com → **New project**. Choose the Mumbai (ap-south-1) region for speed in Kerala. Save the database password somewhere safe.
 2. Open **SQL Editor → New query**, paste the whole of `supabase/schema.sql`, click **Run**.
-3. Open `supabase/seed.sql`. The admin allowlist entry is set to `+919400954703`; change it if your admin username uses a different mobile number. Also update the `whatsapp_number` and `phone` settings. Paste the file into a new query and **Run**.
-4. Go to **Project Settings → API** and copy:
+3. Open `supabase/seed.sql`, update the `phone` setting, then paste it into a new query and **Run**. The configured admin username must also be present in `admin_allowlist` as an owner.
+4. Go to **Project Settings → API Keys** and copy:
    - Project URL → `SUPABASE_URL`
-   - `service_role` key → `SUPABASE_SERVICE_ROLE_KEY` (**secret, never share or put in the browser**)
+   - A secret API key → `SUPABASE_SECRET_KEY` (**server-only; never share or put in the browser**)
+   - If using the legacy API keys, `service_role` can instead be set as `SUPABASE_SERVICE_ROLE_KEY`.
 5. Go to **Storage** and confirm two buckets exist: `product-images` (public) and `payment-proofs` (private). The schema creates them.
 
 ## 2. Configure environment variables
@@ -22,13 +23,11 @@ Fill in:
 
 | Variable | Value |
 |---|---|
-| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | from step 1 |
-| `SESSION_SECRET` | run `openssl rand -base64 48` |
-| `ADMIN_USERNAME` | admin mobile number, e.g. `9400954703` |
-| `ADMIN_PASSWORD` | long, unique password for admin sign-in |
-
-| `SHOP_WHATSAPP_NUMBER` | e.g. `919876543210` (also editable in Admin → Settings) |
+| `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | from step 1; legacy installs may use `SUPABASE_SERVICE_ROLE_KEY` |
+| `SESSION_SECRET` | a unique random secret of at least 32 characters |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | admin mobile number and a long, unique password; server-only |
 | `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` locally, your real domain on Vercel |
+| `LEGAL_DRINKING_AGE` | `23` |
 
 ## 3. Run it locally
 
@@ -38,37 +37,35 @@ npm run dev
 ```
 
 - Shop: http://localhost:3000
-- Admin: http://localhost:3000/admin/login. Use `ADMIN_USERNAME` and `ADMIN_PASSWORD`.
-- Customer signup does not require SMS or OTP verification.
+- Customer login and order history are disabled. `/login` redirects to the shop.
+- Admin sign-in: http://localhost:3000/admin/login. It requires working Supabase credentials, the configured username and password, and an allowlisted owner.
+- The shop WhatsApp number is fixed to +91 97460 42397 in `lib/settings.ts`; older database and environment values do not override it.
 
-## 4. Customer signup
+## 4. Guest orders
 
-Customer signup is paused from OTP verification. Customers enter a name and mobile number and continue without receiving SMS or WhatsApp OTP messages.
+Customers can order without creating an account or receiving an OTP. Checkout collects a name, mobile number, address, and delivery details. New orders are saved with no linked user account; existing database records are not changed.
 
 ## 5. Deploy to Vercel
 
 1. Put the project in a **private** GitHub repository (`.env.local` is git-ignored, never commit secrets).
 2. On vercel.com → **Add New → Project** → import the repository. Framework: Next.js (auto-detected).
-3. Under **Environment Variables** add every variable from `.env.example` with real values (`SMS_PROVIDER=msg91`, `NEXT_PUBLIC_SITE_URL=https://your-domain`).
+3. Under **Environment Variables** add the store variables from `.env.example` with real values and set `NEXT_PUBLIC_SITE_URL=https://your-domain`.
 4. Click **Deploy**.
 5. Add your domain under **Settings → Domains** and follow the DNS instructions, then update `NEXT_PUBLIC_SITE_URL` and redeploy.
 
 ## 6. Go-live checklist
 
-- [ ] Admin username's phone is in the allowlist, and password sign-in works at `/admin/login`
-- [ ] Shop name, WhatsApp number, address, hours set in **Admin → Settings**
+- [ ] Shop WhatsApp number and site URL are correct
 - [ ] Real products and photos added (delete or hide the sample products)
-- [ ] Test order: log in as a customer → Buy Now → WhatsApp opens with the message → order appears in the dashboard
-- [ ] Customer signup is tested with name and phone number
-- [ ] **Wine:** licence conditions confirmed with the Excise Department. If online sale or delivery is not permitted, switch **Sell wines on the website** off in Settings
-- [ ] Privacy: do not share the service-role key or `.env.local`
+- [ ] Test a guest order: enter details → the UPI app opens with the order amount, WhatsApp confirmation opens separately, and the order appears in Supabase `orders`
+- [ ] **Wine:** licence conditions confirmed with the Excise Department. If online sale or delivery is not permitted, set `wine_enabled` to `false` in the Supabase `settings` table
+- [ ] Privacy: do not share the Supabase secret/service-role key or `.env.local`
 
 ## 7. How it works (short)
 
-- **Login:** `/api/auth/send-otp` → SMS → `/api/auth/verify-otp` → signed session cookie. New numbers are registered automatically.
-- **Buy Now:** `/api/orders` checks login, age gate, stock and price on the server, creates a **Pending** order, then returns a `wa.me` link with the pre-filled message.
-- **Instant updates:** storefront pages are rendered on request, so product or settings changes in the dashboard show on the website immediately without redeploying.
-- **Roles:** edit `lib/permissions.ts` to change what Staff can access.
+- **Authentication:** the public shop supports guest orders. Admin access uses a password, a signed session and the database allowlist; sign-in attempts are limited across server instances.
+- **Buy Now:** `/api/orders` checks age gate, stock and price on the server, creates a **Pending** guest order, then the browser opens UPI with the server-calculated amount and WhatsApp with the order details. The UPI payee ID is configured in `lib/upi.ts`.
+- **Product updates:** the shop catalogue uses Supabase, but the home-page grids and their checkout prices are currently defined in `lib/menu.ts` and require a code change and redeployment.
 - **Stock:** deducted when an order moves past Pending, returned if it is later cancelled.
 
 ## Troubleshooting
@@ -76,7 +73,7 @@ Customer signup is paused from OTP verification. Customers enter a name and mobi
 | Problem | Fix |
 |---|---|
 | "Supabase env vars missing" | `.env.local` not filled in / not loaded. Restart `npm run dev` |
-| OTP never arrives | Check provider keys, DLT template approval, and the number format. Look at the server logs |
-| Can't open `/admin` | Check `ADMIN_USERNAME`/`ADMIN_PASSWORD` and ensure the username's phone is in `admin_allowlist` |
-| Buy Now says ordering is unavailable | WhatsApp number is empty. Set it in Admin → Settings |
+| Admin sign-in unavailable | Check Supabase credentials, `SESSION_SECRET` and admin credentials, then restart |
+| Admin sign-in not authorized | Add the configured username, in E.164 format, to `admin_allowlist` as an owner |
+| Buy Now fails | Check the Supabase configuration and server logs |
 | Images won't upload | Confirm the `product-images` bucket exists and is public |
