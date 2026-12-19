@@ -72,8 +72,9 @@ function Prices({ item, qty = 1 }: { item: { originalPrice: number; offerPrice: 
   );
 }
 
-function HomeImageGallery({ item, imgClassName }: { item: MenuItem; imgClassName: string }) {
-  const images = item.images ?? [item.image];
+function HomeImageGallery({ item, imgClassName, initialImage }: { item: MenuItem; imgClassName: string; initialImage?: string }) {
+  const itemImages = item.images ?? [item.image];
+  const images = initialImage ? [initialImage, ...itemImages.filter((image) => image !== initialImage)] : itemImages;
   const track = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
 
@@ -299,8 +300,12 @@ export function MenuCard({ item, className, imgClassName, bodyClassName = 'p-3 s
 
       {view === 'details' && (
         <Modal title={item.name} onClose={close}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={selection && 'image' in selection ? selection.image || item.image : item.image} alt={hasVariants && selection && 'colour' in selection ? `${item.name} - ${selection.colour}` : item.name} className="aspect-[16/10] w-full object-cover transition sm:aspect-[16/9]" />
+          <HomeImageGallery
+            key={variantId}
+            item={item}
+            initialImage={selection && 'image' in selection ? selection.image : undefined}
+            imgClassName="aspect-[16/10] w-full object-cover transition sm:aspect-[16/9]"
+          />
           <div className="p-5 sm:p-6">
             <p className="text-sm leading-6 text-stone-600">{item.description}</p>
             {selection && <Prices item={selection} />}
