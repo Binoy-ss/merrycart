@@ -1,11 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { getCategories, isGated, listProducts } from '@/lib/catalog';
-import { getSettings } from '@/lib/settings';
-import { isAgeVerified } from '@/lib/session';
-import { legalAge } from '@/lib/age';
+import { getCategories, listProducts } from '@/lib/catalog';
 import ProductCard from '@/components/ProductCard';
-import AgeGate from '@/components/AgeGate';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Shop cakes, candles & wines' };
@@ -13,12 +9,8 @@ export const metadata: Metadata = { title: 'Shop cakes, candles & wines' };
 type SP = { category?: string; q?: string; min?: string; max?: string; sort?: string };
 
 export default async function ShopPage({ searchParams }: { searchParams: SP }) {
-  const [categories, settings] = await Promise.all([getCategories(), getSettings()]);
+  const categories = await getCategories();
   const activeCat = categories.find((c) => c.slug === searchParams.category);
-
-  if (activeCat && isGated(activeCat, settings, isAgeVerified())) {
-    return <AgeGate legalAge={legalAge()} />;
-  }
 
   const num = (v?: string) => (v && v.trim() !== '' && !isNaN(Number(v)) ? Number(v) : undefined);
   const products = await listProducts({
@@ -30,8 +22,6 @@ export default async function ShopPage({ searchParams }: { searchParams: SP }) {
   });
 
   const hasFilters = !!(searchParams.q || searchParams.min || searchParams.max || activeCat);
-  const hiddenWines = !isAgeVerified() && settings.age_gate_enabled && categories.some((c) => c.age_restricted) && !activeCat;
-
   return (
     <div className="container-page py-10">
       <h1 className="text-3xl sm:text-4xl">{activeCat ? activeCat.name : 'All products'}</h1>
@@ -69,12 +59,6 @@ export default async function ShopPage({ searchParams }: { searchParams: SP }) {
           {hasFilters && <Link href="/shop" className="btn btn-outline">Reset</Link>}
         </div>
       </form>
-
-      {hiddenWines && (
-        <p className="mt-4 rounded-xl bg-wine-50 px-4 py-3 text-sm text-wine-800">
-          🍷 Wines are shown after a quick age check. <Link className="font-semibold underline" href="/shop?category=wines">Verify your age</Link>
-        </p>
-      )}
 
       {products.length === 0 ? (
         <div className="mt-10 rounded-2xl bg-white p-12 text-center ring-1 ring-stone-200">

@@ -162,11 +162,6 @@ function Checkout({ lines, menu, onPlaced }: { lines: Line[]; menu: Map<string, 
         body: JSON.stringify({ ...form, items: lines.map((line) => ({ id: line.id, qty: line.qty, variantId: line.variantId, expectedColour: line.colour, expectedPrice: line.unitPrice ?? selectionFor(line, menu)?.offerPrice })) }),
       });
       const data = await res.json().catch(() => ({}));
-      if (data.code === 'AGE_REQUIRED') {
-        tab?.close();
-        window.location.href = '/shop?category=wines';
-        return;
-      }
       if (!res.ok) throw new Error(data.error || 'Could not save your order.');
       const order: PlacedOrder = {
         orderNo: data.orderNo,
@@ -190,7 +185,6 @@ function Checkout({ lines, menu, onPlaced }: { lines: Line[]; menu: Map<string, 
   }
 
   if (placedOrder) return <OrderConfirmation order={placedOrder} />;
-
   return (
     <form onSubmit={submit} className="space-y-4 p-5">
       <div className="grid gap-4 sm:grid-cols-2">

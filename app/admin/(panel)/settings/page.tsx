@@ -55,15 +55,11 @@ export default async function SettingsPage({ searchParams }: { searchParams: { s
             <input type="checkbox" name="wine_enabled" defaultChecked={s.wine_enabled} className="mt-1 h-4 w-4 accent-wine-700" />
             <span><strong>Sell wines on the website</strong><br /><span className="text-stone-500">Switch off to hide the Wines category and block wine orders everywhere (for example if your licence does not allow online sales).</span></span>
           </label>
-          <label className="flex items-start gap-3 text-sm">
-            <input type="checkbox" name="age_gate_enabled" defaultChecked={s.age_gate_enabled} className="mt-1 h-4 w-4 accent-wine-700" />
-            <span><strong>Ask for age confirmation before showing wines</strong><br /><span className="text-stone-500">Recommended. Customers must be 23 or older (Kerala).</span></span>
-          </label>
           <div className="max-w-[12rem]">
             <label className="label" htmlFor="low_stock_threshold">Low-stock warning at</label>
             <input id="low_stock_threshold" name="low_stock_threshold" type="number" min="0" className="input" defaultValue={s.low_stock_threshold} />
           </div>
-          <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900">Selling and delivering alcohol in Kerala is strictly regulated. Please confirm your licence conditions with the Excise Department before offering wine online.</p>
+          <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900">Confirm product composition, food safety and applicable licensing requirements before selling or delivering wine.</p>
         </section>
 
         <button className="btn btn-primary">Save settings</button>

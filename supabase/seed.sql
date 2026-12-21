@@ -30,7 +30,6 @@ insert into settings (key, value) values
   ('offer_title',         '"Festive Season Offers"'),
   ('offer_text',          '"Free gift wrapping on every Christmas plum cake and candle gift set. Order 2 days ahead for guaranteed delivery."'),
   ('wine_enabled',        'true'),
-  ('age_gate_enabled',    'true'),
   ('low_stock_threshold', '5'),
   ('banners',             '[]'),
   ('logo_url',            '""'),

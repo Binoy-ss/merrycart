@@ -2,7 +2,6 @@ import { SignJWT, jwtVerify } from 'jose';
 import { cookies } from 'next/headers';
 
 export const SESSION_COOKIE = 'ccw_session';
-export const AGE_COOKIE = 'ccw_age';
 
 export type Session = { uid: string; phone: string; adminPassword: boolean };
 
@@ -46,12 +45,4 @@ export async function getSession(): Promise<Session | null> {
 
 export function clearSession() {
   cookies().set(SESSION_COOKIE, '', { httpOnly: true, secure: secure(), sameSite: 'lax', path: '/', maxAge: 0 });
-}
-
-export function setAgeVerified() {
-  cookies().set(AGE_COOKIE, '1', { httpOnly: true, secure: secure(), sameSite: 'lax', path: '/', maxAge: 7 * 86400 });
-}
-
-export function isAgeVerified() {
-  return cookies().get(AGE_COOKIE)?.value === '1';
 }

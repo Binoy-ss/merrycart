@@ -55,7 +55,6 @@ In **Setup Node.js App → Edit** your app → *Environment variables*, add:
 | `SUPABASE_SECRET_KEY` | from Supabase (server-only secret; older installs may use `SUPABASE_SERVICE_ROLE_KEY`) |
 | `SESSION_SECRET` | unique random secret, at least 32 characters |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | configured admin username and password; keep private |
-| `LEGAL_DRINKING_AGE` | `23` |
 
 Click **Save**, then **Start App** (or **Restart**).
 

@@ -1,8 +1,7 @@
 import { db } from '@/lib/supabase/admin';
 import { getSettings } from '@/lib/settings';
-import { isAgeVerified } from '@/lib/session';
 import { effectivePrice } from '@/lib/utils';
-import type { Category, Product, Settings } from '@/lib/types';
+import type { Category, Product } from '@/lib/types';
 
 const PRODUCT_SELECT = '*, category:categories(*), images:product_images(*), variants:product_variants(*)';
 
@@ -29,10 +28,6 @@ export async function getCategories(): Promise<Category[]> {
   }
 }
 
-export function isGated(cat: Category | null | undefined, settings: Settings, verified: boolean) {
-  return !!cat && cat.age_restricted && settings.age_gate_enabled && !verified;
-}
-
 export type ListOptions = {
   category?: string;
   q?: string;
@@ -43,11 +38,10 @@ export type ListOptions = {
   limit?: number;
 };
 
-/** Storefront product list. Age-restricted products are only returned after age verification. */
+/** Storefront product list, filtered by visible categories. */
 export async function listProducts(opts: ListOptions = {}): Promise<Product[]> {
-  const [settings, categories] = await Promise.all([getSettings(), getCategories()]);
-  const verified = isAgeVerified();
-  const allowed = new Set(categories.filter((c) => !isGated(c, settings, verified)).map((c) => c.id));
+  const categories = await getCategories();
+  const allowed = new Set(categories.map((c) => c.id));
 
   let data: any[] | null = null;
   try {
@@ -86,7 +80,7 @@ export async function listProducts(opts: ListOptions = {}): Promise<Product[]> {
   return opts.limit ? list.slice(0, opts.limit) : list;
 }
 
-/** Single product (ignores age gate, the page decides whether to show the gate). */
+/** Single visible product. */
 export async function getProduct(slug: string): Promise<Product | null> {
   const settings = await getSettings();
   try {

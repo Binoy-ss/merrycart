@@ -142,10 +142,8 @@ test('quick checkout uses saved prices and rejects stale, missing and restricted
   let menu = [{ ...initial, offerPrice: 90 }];
   let savedOrder;
   let wineEnabled = true;
-  let verified = false;
   const { POST } = loadModule('app/api/quick-orders/route.ts', {
     'next/server': { NextResponse: { json: (body, options) => ({ body, status: options?.status ?? 200 }) } },
-    '@/lib/session': { isAgeVerified: () => verified },
     '@/lib/settings': { getSettings: async () => ({ whatsapp_number: '919999999999', wine_enabled: wineEnabled, age_gate_enabled: true }) },
     '@/lib/request': { sameOrigin: () => true },
     '@/lib/homepage-menu': { getHomepageMenu: async () => menu },
@@ -172,10 +170,74 @@ test('quick checkout uses saved prices and rejects stale, missing and restricted
   assert.equal(result.body.total, 180);
   assert.equal(savedOrder.items[0].price, 90);
   menu = [{ ...initial, kind: 'wines', section: 'combos' }];
-  assert.equal((await POST(request('cake', 80))).body.code, 'AGE_REQUIRED');
+  assert.equal((await POST(request('cake', 80))).status, 200);
+  assert.equal(savedOrder.items[0].category_slug, 'wines');
   wineEnabled = false;
-  verified = true;
   assert.equal((await POST(request('cake', 80))).status, 404);
+});
+
+test('catalogue shows wine without age confirmation but respects the wine setting', async () => {
+  let wineEnabled = true;
+  const wine = { id: 'wine-category', slug: 'wines', is_active: true, age_restricted: true };
+  const product = {
+    id: 'wine', category_id: wine.id, category: wine, name: 'Wine', description: '',
+    status: 'active', images: [], variants: [], tags: [], created_at: '2026-01-01',
+  };
+  const db = () => ({
+    from(table) {
+      if (table === 'categories') {
+        const query = {
+          select: () => query, eq: () => query, order: () => query,
+          then: (resolve, reject) => Promise.resolve({ data: [wine] }).then(resolve, reject),
+        };
+        return query;
+      }
+      const query = {
+        select: () => query, neq: () => query,
+        limit: async () => ({ data: [product] }),
+      };
+      return query;
+    },
+  });
+  const { listProducts } = loadModule('lib/catalog.ts', {
+    '@/lib/supabase/admin': { db },
+    '@/lib/settings': { getSettings: async () => ({ wine_enabled: wineEnabled, age_gate_enabled: true }) },
+    '@/lib/utils': { effectivePrice: () => 80 },
+  });
+  assert.deepEqual((await listProducts()).map((p) => p.id), ['wine']);
+  assert.deepEqual((await listProducts({ category: 'wines' })).map((p) => p.id), ['wine']);
+  wineEnabled = false;
+  assert.deepEqual(await listProducts(), []);
+});
+
+test('product checkout accepts wine without age confirmation but respects the wine setting', async () => {
+  let wineEnabled = true;
+  let savedOrder;
+  const product = {
+    id: 'a7e4c61b-21a6-45f9-832b-94f53c31f6f0', name: 'Wine', status: 'active', stock: 5,
+    category: { slug: 'wines', is_active: true, age_restricted: true }, variants: [],
+  };
+  const query = { select: () => query, eq: () => query, maybeSingle: async () => ({ data: product }) };
+  const { POST } = loadModule('app/api/orders/route.ts', {
+    'next/server': { NextResponse: { json: (body, options) => ({ body, status: options?.status ?? 200 }) } },
+    '@/lib/supabase/admin': { db: () => ({ from: () => query }) },
+    '@/lib/settings': { getSettings: async () => ({ whatsapp_number: '919999999999', wine_enabled: wineEnabled, age_gate_enabled: true }) },
+    '@/lib/request': { sameOrigin: () => true },
+    '@/lib/orders': {
+      tooManyOrders: async () => false,
+      placeOrder: async (order) => { savedOrder = order; return { order_no: 'ORD-1' }; },
+      whatsappUrl: () => 'https://example.com/',
+    },
+    '@/lib/utils': { effectivePrice: () => 80, normalizePhone: () => '+919999999999', istToday: () => '2026-01-01', inr: String, prettyPhone: (p) => p },
+  });
+  const request = () => new Request('http://localhost/api/orders', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ productId: product.id, qty: 1, name: 'Test', phone: '9999999999' }),
+  });
+  assert.equal((await POST(request())).status, 200);
+  assert.equal(savedOrder.items[0].category_slug, 'wines');
+  wineEnabled = false;
+  assert.equal((await POST(request())).status, 404);
 });
 
 test('candle colours are validated, saved and kept when a candle is edited', async () => {
@@ -203,7 +265,6 @@ test('quick checkout validates colour and price and saves separate colour lines'
     let whatsappLines;
     const { POST } = loadModule('app/api/quick-orders/route.ts', {
       'next/server': { NextResponse: { json: (body, options) => ({ body, status: options?.status ?? 200 }) } },
-      '@/lib/session': { isAgeVerified: () => false },
       '@/lib/settings': { getSettings: async () => ({ whatsapp_number: '919999999999' }) },
       '@/lib/request': { sameOrigin: () => true },
       '@/lib/homepage-menu': { getHomepageMenu: async () => menu },

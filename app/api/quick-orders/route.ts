@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { isAgeVerified } from '@/lib/session';
 import { getSettings } from '@/lib/settings';
 import { sameOrigin } from '@/lib/request';
 import { getHomepageMenu } from '@/lib/homepage-menu';
@@ -55,7 +54,6 @@ export async function POST(req: Request) {
   if (!settings.whatsapp_number) return err('Ordering is temporarily unavailable. Please contact the shop directly.', 503);
   if (items.some((l) => l.item.kind === 'wines')) {
     if (!settings.wine_enabled) return err('Wine is not available right now.', 404);
-    if (settings.age_gate_enabled && !isAgeVerified()) return err('Please confirm your age to order wine.', 403, 'AGE_REQUIRED');
   }
 
   if (await tooManyOrders(phone)) return err('Too many orders in a short time. Please try again later.', 429);

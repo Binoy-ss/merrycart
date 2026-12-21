@@ -27,7 +27,6 @@ Fill in:
 | `SESSION_SECRET` | a unique random secret of at least 32 characters |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | admin mobile number and a long, unique password; server-only |
 | `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` locally, your real domain on Vercel |
-| `LEGAL_DRINKING_AGE` | `23` |
 
 ## 3. Run it locally
 
@@ -58,13 +57,13 @@ Customers can order without creating an account or receiving an OTP. Checkout co
 - [ ] Shop WhatsApp number and site URL are correct
 - [ ] Real products and photos added (delete or hide the sample products)
 - [ ] Test a guest order: enter details → the UPI app opens with the order amount, WhatsApp confirmation opens separately, and the order appears in Supabase `orders`
-- [ ] **Wine:** licence conditions confirmed with the Excise Department. If online sale or delivery is not permitted, set `wine_enabled` to `false` in the Supabase `settings` table
+- [ ] **Wine:** confirm product composition and applicable food safety and licensing requirements. If online sale or delivery is not permitted, set `wine_enabled` to `false` in the Supabase `settings` table
 - [ ] Privacy: do not share the Supabase secret/service-role key or `.env.local`
 
 ## 7. How it works (short)
 
 - **Authentication:** the public shop supports guest orders. Admin access uses a password, a signed session and the database allowlist; sign-in attempts are limited across server instances.
-- **Buy Now:** `/api/orders` checks age gate, stock and price on the server, creates a **Pending** guest order, then the browser opens UPI with the server-calculated amount and WhatsApp with the order details. The UPI payee ID is configured in `lib/upi.ts`.
+- **Buy Now:** `/api/orders` checks product availability, stock and price on the server, creates a **Pending** guest order, then the browser opens UPI with the server-calculated amount and WhatsApp with the order details. The UPI payee ID is configured in `lib/upi.ts`.
 - **Product updates:** the shop catalogue uses Supabase, but the home-page grids and their checkout prices are currently defined in `lib/menu.ts` and require a code change and redeployment.
 - **Stock:** deducted when an order moves past Pending, returned if it is later cancelled.
 

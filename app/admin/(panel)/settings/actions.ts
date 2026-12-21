@@ -40,7 +40,6 @@ export async function saveSettings(fd: FormData) {
     hero_title: str(fd, 'hero_title').slice(0, 120),
     hero_subtitle: str(fd, 'hero_subtitle').slice(0, 300),
     wine_enabled: fd.get('wine_enabled') === 'on',
-    age_gate_enabled: fd.get('age_gate_enabled') === 'on',
     low_stock_threshold: threshold,
   };
 

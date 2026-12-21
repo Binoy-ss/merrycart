@@ -11,7 +11,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/about`, changeFrequency: 'monthly', priority: 0.4 },
   ];
   try {
-    // age-restricted (wine) products are left out of the sitemap on purpose
+    // Wine products are left out of the sitemap on purpose.
     const { data } = await db()
       .from('products')
       .select('slug, updated_at, category:categories(age_restricted, is_active)')

@@ -17,7 +17,6 @@ export const DEFAULT_SETTINGS: Settings = {
   offer_title: 'Festive Season Offers',
   offer_text: '',
   wine_enabled: true,
-  age_gate_enabled: true,
   low_stock_threshold: 5,
 };
 

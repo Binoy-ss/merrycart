@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { buildUpiPaymentUrl } from '@/lib/upi';
 import { normalizePhone } from '@/lib/utils';
 import TermsDialog from '@/components/TermsDialog';
@@ -19,7 +18,6 @@ type Props = {
 const inr = (n: number) => '₹' + n.toLocaleString('en-IN', { maximumFractionDigits: 2 });
 
 export default function BuyPanel({ productId, basePrice, variants, stock, soldOut }: Props) {
-  const router = useRouter();
   const [variantId, setVariantId] = useState(variants[0]?.id ?? '');
   const [qty, setQty] = useState(1);
   const [date, setDate] = useState('');
@@ -60,12 +58,6 @@ export default function BuyPanel({ productId, basePrice, variants, stock, soldOu
         body: JSON.stringify({ productId, variantId: variantId || null, qty, name, phone, deliveryDate: date, address, notes }),
       });
       const data = await res.json().catch(() => ({}));
-      if (res.status === 403 && data.code === 'AGE_REQUIRED') {
-        whatsappTab?.close();
-        setBusy(false);
-        router.refresh();
-        return;
-      }
       if (!res.ok) throw new Error(data.error || 'Could not place your order.');
       const order: PlacedOrder = {
         orderNo: data.orderNo,

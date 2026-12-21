@@ -1,14 +1,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getProduct, isGated, mainImage } from '@/lib/catalog';
+import { getProduct, mainImage } from '@/lib/catalog';
 import { getSettings } from '@/lib/settings';
-import { isAgeVerified } from '@/lib/session';
-import { legalAge } from '@/lib/age';
 import { effectivePrice, inr } from '@/lib/utils';
 import Gallery from '@/components/Gallery';
 import BuyPanel from '@/components/BuyPanel';
-import AgeGate from '@/components/AgeGate';
 import { categoryEmoji } from '@/components/categoryIcon';
 
 export const dynamic = 'force-dynamic';
@@ -16,7 +13,7 @@ export const dynamic = 'force-dynamic';
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
   const p = await getProduct(params.slug);
   if (!p) return { title: 'Product not found' };
-  // never put age-restricted product details in search snippets
+  // Keep wine product details out of search snippets.
   if (p.category?.age_restricted) return { title: p.name, robots: { index: false } };
   const img = mainImage(p);
   return {
@@ -29,8 +26,6 @@ export async function generateMetadata({ params }: { params: { slug: string } })
 export default async function ProductPage({ params }: { params: { slug: string } }) {
   const [p, settings] = await Promise.all([getProduct(params.slug), getSettings()]);
   if (!p) notFound();
-
-  if (isGated(p.category, settings, isAgeVerified())) return <AgeGate legalAge={legalAge()} />;
 
   const price = effectivePrice(p);
   const hasDiscount = price < p.price;
@@ -68,12 +63,6 @@ export default async function ProductPage({ params }: { params: { slug: string }
           </p>
 
           <p className="mt-5 whitespace-pre-line leading-relaxed text-stone-700">{p.description}</p>
-
-          {p.category?.age_restricted && (
-            <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
-              Wine is sold to customers of legal age ({legalAge()}+) only. Subject to local licensing laws. Delivery may require ID on receipt.
-            </p>
-          )}
 
           <hr className="my-6 border-stone-200" />
 

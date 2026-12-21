@@ -26,7 +26,7 @@ export default async function CategoriesPage({ searchParams }: { searchParams: {
             <label className="label" htmlFor="name">Name</label>
             <input id="name" name="name" required maxLength={60} className="input" placeholder="e.g. Gift hampers" />
           </div>
-          <label className="flex items-center gap-2 pb-2.5 text-sm"><input type="checkbox" name="age_restricted" className="accent-wine-700" /> Age-restricted (shows age check)</label>
+          <label className="flex items-center gap-2 pb-2.5 text-sm"><input type="checkbox" name="age_restricted" className="accent-wine-700" /> Wine category (controlled by wine setting)</label>
           <button className="btn btn-primary btn-sm mb-0.5">Add</button>
         </form>
       </section>
@@ -50,7 +50,7 @@ export default async function CategoriesPage({ searchParams }: { searchParams: {
                 <button className="btn btn-outline btn-sm mb-0.5">Save</button>
               </form>
               <div className="mt-2 flex items-center justify-between text-xs text-stone-500">
-                <span>/{c.slug} · {count} product{count === 1 ? '' : 's'}{c.age_restricted ? ' · 🔞 age-restricted' : ''}</span>
+                <span>/{c.slug} · {count} product{count === 1 ? '' : 's'}{c.age_restricted ? ' · wine category' : ''}</span>
                 {count === 0 && (
                   <form action={deleteCategory}><input type="hidden" name="id" value={c.id} /><button className="text-red-600 underline">Delete</button></form>
                 )}

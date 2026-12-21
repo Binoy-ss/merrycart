@@ -43,7 +43,6 @@ export type Settings = {
   offer_title: string;
   offer_text: string;
   wine_enabled: boolean;
-  age_gate_enabled: boolean;
   low_stock_threshold: number;
 };
 

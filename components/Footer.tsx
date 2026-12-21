@@ -62,7 +62,6 @@ export default async function Footer() {
         <div className="container-page flex flex-col gap-2 py-5 text-xs text-wine-300 sm:flex-row sm:items-center sm:justify-between">
           <p>© {new Date().getFullYear()} {s.shop_name}. All rights reserved.</p>
           <Link href="/terms" className="underline underline-offset-4 hover:text-white">Terms &amp; Conditions</Link>
-          {s.wine_enabled && <p>Wine sold to customers of legal age only. Subject to local licensing laws.</p>}
         </div>
       </div>
     </footer>

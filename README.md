@@ -26,5 +26,5 @@ Use `npm run build` for a production build and `npm run typecheck` for a
 TypeScript check. See [setup](docs/SETUP.md) and the
 [owner guide](docs/OWNER_GUIDE.md) for deployment and current limitations.
 
-Do not expose Supabase secret keys. Wine orders require the configured age
-confirmation and are subject to applicable licensing laws.
+Do not expose Supabase secret keys. Ensure products and sales comply with
+applicable food safety and licensing requirements.

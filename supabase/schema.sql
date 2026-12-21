@@ -42,7 +42,7 @@ create table if not exists categories (
   slug            text not null unique,
   sort_order      int  not null default 0,
   is_active       boolean not null default true,
-  age_restricted  boolean not null default false,   -- true for wines
+  age_restricted  boolean not null default false,   -- legacy flag used to identify wine categories
   created_at      timestamptz not null default now()
 );
 
