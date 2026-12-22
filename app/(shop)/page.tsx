@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { getSettings } from '@/lib/settings';
-import { getHomepageMenuForDisplay } from '@/lib/homepage-menu';
+import { getHomepageDataForDisplay } from '@/lib/homepage-menu';
 import { MenuCard } from '@/components/Storefront';
 
 export const dynamic = 'force-dynamic';
@@ -34,7 +34,8 @@ function Price({ original, offer, dark = false }: { original: number; offer: num
 }
 
 export default async function HomePage() {
-  const [s, menu] = await Promise.all([getSettings(), getHomepageMenuForDisplay()]);
+  const [s, data] = await Promise.all([getSettings(), getHomepageDataForDisplay()]);
+  const menu = data?.items ?? null;
   const combos = (menu ?? []).filter((c) => c.section === 'combos' && (s.wine_enabled || c.kind !== 'wines'));
   const cakes = (menu ?? []).filter((c) => c.section === 'cakes');
   const candles = (menu ?? []).filter((c) => c.section === 'candles');
@@ -130,6 +131,24 @@ export default async function HomePage() {
           </div>
         </section>
       )}
+      {data?.sections.filter((section) => s.wine_enabled || section.kind !== 'wines').map((section) => (
+        <section key={section.id} id={section.id} className="container-page scroll-mt-28 py-16 sm:py-20">
+          <h2 className="mb-8 text-center text-3xl font-extrabold sm:text-5xl">{section.label}</h2>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5">
+            {menu.filter((item) => item.section === section.id && (s.wine_enabled || item.kind !== 'wines')).map((item) => (
+              <MenuCard key={item.id} item={item} compact className={CARD} imgClassName={`aspect-[4/3] ${IMG}`}>
+                <h3 className="text-sm font-bold sm:text-base">{item.name}</h3>
+                <p className="mt-1 text-xs text-stone-500">{item.description}</p>
+                {item.variants?.length ? (
+                  <p className="mt-3 font-extrabold text-wine-700">
+                    {new Set(item.variants.map((variant) => variant.offerPrice)).size > 1 ? 'From ' : ''}₹{Math.min(...item.variants.map((variant) => variant.offerPrice)).toLocaleString('en-IN')}
+                  </p>
+                ) : <Price original={item.originalPrice} offer={item.offerPrice} />}
+              </MenuCard>
+            ))}
+          </div>
+        </section>
+      ))}
       </> : (
         <p id="combos" role="status" className="container-page py-12 text-center text-stone-700">The menu is temporarily unavailable. Please try again later.</p>
       )}

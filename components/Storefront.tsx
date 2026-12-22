@@ -236,7 +236,7 @@ export function MenuCard({ item, className, imgClassName, bodyClassName = 'p-3 s
   const [message, setMessage] = useState('');
   const selection = menuSelection(item, variantId);
   const hasVariants = !!item.variants?.length;
-  const isCandle = item.section === 'candles';
+  const isCandle = item.kind === 'candles';
   const close = () => {
     setView(null);
     setQty(1);

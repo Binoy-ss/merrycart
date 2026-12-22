@@ -1,6 +1,13 @@
 import { slugify } from '@/lib/utils';
 
 export type MenuKind = 'combos' | 'cakes' | 'candles' | 'wines';
+export type HomepageSection = { id: string; label: string; kind: MenuKind };
+export const DEFAULT_SECTIONS: HomepageSection[] = [
+  { id: 'combos', label: 'Combo offers', kind: 'combos' },
+  { id: 'cakes', label: 'Cakes', kind: 'cakes' },
+  { id: 'candles', label: 'Candles', kind: 'candles' },
+  { id: 'wines', label: 'Wines', kind: 'wines' },
+];
 export type CandleVariant = {
   id: string;
   colour: string;
@@ -11,7 +18,7 @@ export type CandleVariant = {
 };
 export type MenuItem = {
   id: string;
-  section: MenuKind;
+  section: string;
   kind: MenuKind;
   name: string;
   description: string;

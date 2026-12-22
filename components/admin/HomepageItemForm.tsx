@@ -3,11 +3,12 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import ImageManager from '@/components/admin/ImageManager';
-import type { MenuItem } from '@/lib/menu';
+import type { HomepageSection, MenuItem } from '@/lib/menu';
 
-export default function HomepageItemForm({ item, action }: { item: MenuItem | null | undefined; action: (fd: FormData) => Promise<void> }) {
+export default function HomepageItemForm({ item, sections, action }: { item: MenuItem | null | undefined; sections: HomepageSection[]; action: (fd: FormData) => Promise<void> }) {
   const [uploading, setUploading] = useState(false);
   const [section, setSection] = useState(item?.section ?? 'combos');
+  const sectionKind = sections.find((entry) => entry.id === section)?.kind;
   const [variants, setVariants] = useState(() => (item?.variants ?? []).map((variant) => ({
     ...variant, image: variant.image ?? '', originalPrice: String(variant.originalPrice), offerPrice: String(variant.offerPrice),
   })));
@@ -23,14 +24,14 @@ export default function HomepageItemForm({ item, action }: { item: MenuItem | nu
         </div>
         <div>
           <label htmlFor="section" className="label">Homepage section</label>
-          <select id="section" name="section" className="input" value={section} onChange={(event) => setSection(event.target.value as MenuItem['section'])}>
-            <option value="combos">Combo offers</option><option value="cakes">Cakes</option><option value="candles">Candles</option><option value="wines">Wines</option>
+          <select id="section" name="section" className="input" value={section} onChange={(event) => setSection(event.target.value)}>
+            {sections.map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
           </select>
         </div>
-        <label className="flex items-end gap-2 pb-2 text-sm font-medium">
-          <input type="checkbox" name="contains_wine" className="h-4 w-4 accent-wine-700" defaultChecked={item?.section === 'combos' && item.kind === 'wines'} />
+        {sectionKind === 'combos' && <label className="flex items-end gap-2 pb-2 text-sm font-medium">
+          <input type="checkbox" name="contains_wine" className="h-4 w-4 accent-wine-700" defaultChecked={item?.kind === 'wines' && sections.find((entry) => entry.id === item.section)?.kind === 'combos'} />
           Combo contains wine
-        </label>
+        </label>}
         <div className="sm:col-span-2">
           <label htmlFor="description" className="label">Description</label>
           <textarea id="description" name="description" rows={4} maxLength={3000} className="input" defaultValue={item?.description} />
@@ -52,7 +53,7 @@ export default function HomepageItemForm({ item, action }: { item: MenuItem | nu
         originalPrice: variant.originalPrice === '' ? null : Number(variant.originalPrice),
         offerPrice: variant.offerPrice === '' ? null : Number(variant.offerPrice),
       })))} />
-      {section === 'candles' && (
+      {sectionKind === 'candles' && (
         <div className="card space-y-4 p-5">
           <div>
             <h2 className="text-lg font-bold">Candle colours</h2>
@@ -84,7 +85,7 @@ export default function HomepageItemForm({ item, action }: { item: MenuItem | nu
           }])}>Add colour</button>
         </div>
       )}
-      {section !== 'candles' && variants.length > 0 && <p role="alert" className="text-sm text-red-700">Remove candle colours before changing the section.</p>}
+      {sectionKind !== 'candles' && variants.length > 0 && <p role="alert" className="text-sm text-red-700">Remove candle colours before changing the section.</p>}
       <div className="flex gap-3">
         <button disabled={uploading} className="btn btn-primary">{uploading ? 'Uploading image…' : 'Save item'}</button>
         <Link href="/admin/homepage" className="btn btn-outline">Cancel</Link>

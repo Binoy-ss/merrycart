@@ -13,7 +13,7 @@ function loadModule(relativePath, mocks) {
   const originalRequire = mod.require.bind(mod);
   mod.require = (id) => Object.hasOwn(mocks, id) ? mocks[id] : originalRequire(id);
   const source = ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true },
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true, jsx: ts.JsxEmit.ReactJSX },
   }).outputText;
   mod._compile(source, filename);
   return mod.exports;
@@ -59,7 +59,7 @@ function setup() {
   const homepage = loadModule('lib/homepage-menu.ts', {
     react: { cache: (fn) => fn },
     '@/lib/supabase/admin': { db: () => store },
-    '@/lib/menu': { DEFAULT_MENU: [initial] },
+    '@/lib/menu': { DEFAULT_MENU: [initial], DEFAULT_SECTIONS: menuModule.DEFAULT_SECTIONS },
   });
   let authorized = true;
   const actions = loadModule('app/admin/(panel)/homepage/actions.ts', {
@@ -70,6 +70,7 @@ function setup() {
       fail: (_path, message) => { throw new Error(`error:${message}`); },
     },
     '@/lib/homepage-menu': homepage,
+    '@/lib/menu': menuModule,
     '@/lib/supabase/admin': { db: () => store },
   });
   return { store, homepage, actions, deny() { authorized = false; } };
@@ -136,6 +137,93 @@ test('invalid input, stale updates, database failures and unauthorized edits fai
   await assert.rejects(homepage.getHomepageMenu(), /Could not load/);
   deny();
   await assert.rejects(actions.saveHomepageItem(form()), /denied/);
+});
+
+test('custom sections retain items across rename and move them to the default on removal', async () => {
+  const { store, homepage, actions } = setup();
+  const section = new FormData();
+  section.set('label', 'Special candles');
+  section.set('kind', 'candles');
+  await assert.rejects(actions.saveHomepageSection(section), /saved:/);
+  const id = store.getValue().sections[0].id;
+  assert.equal((await homepage.getHomepageMenu())[0].name, 'Cake');
+
+  const variants = [{ id: 'red', colour: 'Red', swatch: '#ff0000', originalPrice: 120, offerPrice: 90 }];
+  await assert.rejects(actions.saveHomepageItem(form({ id: '', section: id, variants: JSON.stringify(variants) })), /saved:/);
+  assert.equal(store.getValue().items[1].kind, 'candles');
+  section.set('id', id);
+  section.set('label', 'Holiday candles');
+  section.set('kind', 'wines');
+  await assert.rejects(actions.saveHomepageSection(section), /saved:/);
+  assert.equal(store.getValue().sections[0].kind, 'candles');
+  assert.equal(store.getValue().sections[0].label, 'Holiday candles');
+
+  const remove = new FormData();
+  remove.set('id', id);
+  await assert.rejects(actions.deleteHomepageSection(remove), /saved:/);
+  assert.equal(store.getValue()[1].section, 'candles');
+  assert.deepEqual(store.getValue()[1].variants, variants);
+  assert.equal((await homepage.readHomepageMenu()).sections.length, 0);
+});
+
+test('custom sections reject invalid input, stale changes and unauthorized removal', async () => {
+  const { store, actions, deny } = setup();
+  const section = new FormData();
+  section.set('label', 'Cakes');
+  section.set('kind', 'cakes');
+  await assert.rejects(actions.saveHomepageSection(section), /already exists/);
+  section.set('label', 'New section');
+  section.set('kind', 'invalid');
+  await assert.rejects(actions.saveHomepageSection(section), /error:/);
+  await assert.rejects(actions.saveHomepageItem(form({ section: 'missing' })), /no longer exists/);
+  section.set('kind', 'cakes');
+  await assert.rejects(actions.saveHomepageSection(section), /saved:/);
+  store.setStale(true);
+  await assert.rejects(actions.saveHomepageSection(section), /already exists/);
+  section.set('label', 'Another section');
+  await assert.rejects(actions.saveHomepageSection(section), /changed elsewhere/);
+  deny();
+  const remove = new FormData();
+  remove.set('id', store.getValue().sections[0].id);
+  await assert.rejects(actions.deleteHomepageSection(remove), /denied/);
+});
+
+test('storefront displays custom sections and respects wine availability', async () => {
+  const React = require('react');
+  const { renderToStaticMarkup } = require('react-dom/server');
+  let wineEnabled = false;
+  const data = {
+    sections: [
+      { id: 'custom-candles', label: 'Holiday lights', kind: 'candles' },
+      { id: 'custom-combos', label: 'Gift boxes', kind: 'combos' },
+      { id: 'custom-wines', label: 'Special wines', kind: 'wines' },
+    ],
+    items: [
+      { ...initial, id: 'candle', section: 'custom-candles', kind: 'candles', name: 'Holiday candle', variants: [
+        { id: 'red', colour: 'Red', swatch: '#ff0000', originalPrice: 100, offerPrice: 70 },
+        { id: 'white', colour: 'White', swatch: '#ffffff', originalPrice: 100, offerPrice: 80 },
+      ] },
+      { ...initial, id: 'combo', section: 'custom-combos', kind: 'wines', name: 'Wine gift' },
+      { ...initial, id: 'wine', section: 'custom-wines', kind: 'wines', name: 'Special wine' },
+    ],
+  };
+  const { default: HomePage } = loadModule('app/(shop)/page.tsx', {
+    'next/link': ({ children }) => React.createElement('a', null, children),
+    '@/lib/settings': { getSettings: async () => ({ wine_enabled: wineEnabled }) },
+    '@/lib/homepage-menu': { getHomepageDataForDisplay: async () => data },
+    '@/components/Storefront': { MenuCard: ({ children }) => React.createElement('article', null, children) },
+  });
+  const render = async () => renderToStaticMarkup(await HomePage());
+  const hidden = await render();
+  assert.match(hidden, /Holiday lights/);
+  assert.match(hidden, /Holiday candle/);
+  assert.match(hidden, /From ₹70/);
+  assert.doesNotMatch(hidden, /Wine gift|Special wines|Special wine/);
+  wineEnabled = true;
+  const visible = await render();
+  assert.match(visible, /Wine gift/);
+  assert.match(visible, /Special wines/);
+  assert.match(visible, /Special wine/);
 });
 
 test('quick checkout uses saved prices and rejects stale, missing and restricted items', async () => {
